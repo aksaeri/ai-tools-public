@@ -1,0 +1,17 @@
+{
+  "name": "voice-key-reference-server",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Voice dictation server: takes a recording, transcribes it with Whisper, tidies punctuation without rewording, and returns the text.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.22.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -235,6 +235,7 @@ pre { background: var(--code-bg); border-radius: 10px; padding: 14px 16px; overf
 pre.wrap-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 520px; overflow-y: auto; }
 .choice { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 12px; }
 @media (min-width: 900px) { .choice { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .choice.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .choice > div { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 16px; }
 .choice h4 { font-size: 1.0625rem; margin-bottom: 6px; }
 .choice ul { margin: 6px 0 0; padding-left: 1.1em; font-size: .9375rem; }
@@ -284,6 +285,7 @@ footer { padding-top: 56px; font: 400 .875rem/1.5 var(--sans); color: var(--mute
     <a href="#text">Where the text comes from</a>
     <a href="#failure">When something fails</a>
     <a href="#why">Why it's built this way</a>
+    <a href="#home-server">How my devices talk to one server</a>
     <a href="#build">Building your own</a>
   </nav>
 </aside>
@@ -364,7 +366,7 @@ footer { padding-top: 56px; font: 400 .875rem/1.5 var(--sans); color: var(--mute
 <section id="system">
   <h2>The whole system</h2>
   <div class="col">
-    <p>There are three ways in and one way through. The three clients are a floating mic that sits beside your usual Android keyboard (Gboard), built as an accessibility service so it can type into any app; a Windows tray app driven by a hotkey; and a plain browser page. Each one records audio and sends it to a small transcription server. (An earlier version also shipped its own Android keyboard with a mic key. It was retired in October 2026, because the floating mic beside Gboard does the job better.)</p>
+    <p>There are four ways in and one way through. The clients are a floating mic that sits beside your usual Android keyboard (Gboard), built as an accessibility service so it can type into any app; a Windows tray app and a Mac menu bar app, both driven by a hotkey and sharing one Python core; and a plain browser page. Each one records audio and sends it to a small transcription server. (An earlier version also shipped its own Android keyboard with a mic key. It was retired in October 2026, because the floating mic beside Gboard does the job better.)</p>
     <p>The server saves the audio, then uses <a href="https://groq.com">Groq</a>, a cloud API that runs open models such as OpenAI's Whisper very fast. Whisper turns the audio into text; a second, small language model punctuates and tidies that text; both versions go back to the client, which puts the text where you need it.</p>
   </div>
 
@@ -746,6 +748,28 @@ footer { padding-top: 56px; font: 400 .875rem/1.5 var(--sans); color: var(--mute
   </ul>
 </section>
 
+<!-- ============================================================ HOME SERVER -->
+<section id="home-server">
+  <h2>How my devices talk to one server</h2>
+  <div class="col">
+    <p>This is my setup, not something you need. If you only want dictation on one computer, skip to "Building your own".</p>
+    <p>A small always-on computer at home, the home server, runs a <strong>speech service</strong>. Everything that records speech sends it there over a private network that only my own devices can join, and nothing on it is reachable from the internet.</p>
+    <ul>
+      <li><strong>Dictation.</strong> The phone, the Windows PC and the Mac each send one clip per dictation and get the text back in about half a second, as described above.</li>
+      <li><strong>Voice messages to my AI assistant</strong> go through the same service, so they are transcribed the same way.</li>
+      <li><strong>Meetings.</strong> The meeting recorder, muesli, is a client that uploads two tracks in chunks while a call is under way (my microphone and the computer's sound) and gets a review link back. On its <strong>review page</strong> I name the speakers, and the finished note lands in my <strong>notes folder</strong>. It has <a href="../../../muesli/">its own page</a>.</li>
+    </ul>
+    <p>The speech service does more than the reference server in "Building your own":</p>
+    <ul>
+      <li><strong>It keeps every recording,</strong> encrypted to two keys: one the service holds, and a recovery key kept offline.</li>
+      <li><strong>It can re-run old recordings</strong> with a different model or prompt and keep each result as a new version, so a change can be tried on real dictations before it goes live.</li>
+      <li><strong>It guards the cleanup.</strong> If the cleaned text changes more than a quarter of the words on a dictation of 40 words or more, it counts as a rewrite, and Whisper's text is used instead after one more try.</li>
+      <li><strong>It runs locked down:</strong> its own system user, releases that only an approved deploy can change, nightly integrity checks and backups, and phone alerts when something needs attention.</li>
+    </ul>
+    <p>None of that is in the reference code, because most of it is about running one particular machine safely. The ideas carry over to any server that keeps recordings: keep the audio, encrypt it, and make it easy to try a change on what you've already said.</p>
+  </div>
+</section>
+
 <!-- ============================================================ BUILD -->
 <section id="build">
   <h2>Building your own</h2>
@@ -772,8 +796,16 @@ error → { "error": "stt: …" } with the provider's HTTP status
 GET /healthz → { "ok": true }     # the server is up; Groq is not checked</pre>
 
   <div class="col"><h3>Server or no server</h3>
-  <p>The original runs a small Node server on a machine at home. For one person, calling Groq straight from each app with your own API key also works. Groq has a free tier; check its current limits.</p></div>
-  <div class="choice">
+  <p>Start on one computer: the server runs beside the desktop app and nothing else can reach it. The original runs a small Node server on a machine at home, which is what the phone needs. For one person, calling Groq straight from each app with your own API key also works. Groq has a free tier; check its current limits.</p></div>
+  <div class="choice three">
+    <div>
+      <h4>Run it on one computer (start here)</h4>
+      <ul>
+        <li>The reference server runs on the same PC or Mac as the app, on 127.0.0.1, which is the app's default address.</li>
+        <li>With a local Whisper server, and a local chat model or no cleanup, your audio never leaves the computer. That hasn't been measured for speed or accuracy, and expect it to be slower than Groq.</li>
+        <li>No phone: the phone app needs a server it can reach.</li>
+      </ul>
+    </div>
     <div>
       <h4>Keep a small server (as built)</h4>
       <ul>
@@ -807,7 +839,8 @@ GET /healthz → { "ok": true }     # the server is up; Groq is not checked</pre
       <li>Give a reasoning model room to think, judge its answer, retry once, then fall back to the raw text.</li>
       <li>Decide layout in code where you can: the model can't hear pauses.</li>
       <li>Keep model names in settings, not code.</li>
-      <li>On Android, show a floating mic only while a keyboard is on screen. On Windows, never let the recording window take focus.</li>
+      <li>On Android, show a floating mic only while a keyboard is on screen. On Windows and Mac, never let the recording window take focus.</li>
+      <li>On a Mac, start Python from a compiled launcher that stays running, so the microphone permission belongs to your app.</li>
     </ol>
   </div>
 
@@ -823,7 +856,7 @@ Make ONLY these changes:
    - &quot;sort of&quot; and &quot;kind of&quot; used as hedges before a verb, adjective or phrase: &quot;we can kind of talk about it&quot; → &quot;we can talk about it&quot;; &quot;it&#x27;s sort of too bouncy&quot; → &quot;it&#x27;s too bouncy&quot;. Keep them when they mean a type of: &quot;some kind of widget&quot;, &quot;a sort of homebrew version&quot;, &quot;this kind of thing&quot;.
    - &quot;you know&quot; and &quot;I mean&quot; when meaningless.
    Delete only the tic itself and fix the punctuation around it; never rephrase the sentence to absorb it. Every other word stays, including &quot;maybe&quot;, &quot;just&quot;, &quot;so&quot;, &quot;and&quot;, &quot;actually&quot;, &quot;I guess&quot;, &quot;I think&quot; and sentence-opening &quot;And&quot; or &quot;So&quot;: they are how the speaker talks, not filler. If deleting a tic would leave the sentence ungrammatical, keep the tic.
-4. Fix obvious Whisper transcription slips where the correction is unambiguous from immediate context (e.g. &quot;rank is the just a list&quot; → &quot;rank is just a list&quot;, duplicated words, mis-split words, a contraction missing its ending such as &quot;they don control&quot; → &quot;they don&#x27;t control&quot; or &quot;that true&quot; → &quot;that&#x27;s true&quot;). Only fix if you are highly confident.
+4. Fix obvious Whisper transcription slips where the correction is unambiguous from immediate context (e.g. &quot;rank is the just a list&quot; → &quot;rank is just a list&quot;, duplicated words, mis-split words, a contraction missing its ending such as &quot;they don control&quot; → &quot;they don&#x27;t control&quot; or &quot;that true&quot; → &quot;that&#x27;s true&quot;). Only fix if you are highly confident.{{names}}
 
 Do NOT:
 - Swap any word for a synonym, even if the synonym seems more natural.
@@ -850,7 +883,7 @@ Return your result in this exact format:
 
   <div class="col">
     <h3>Hand it to Claude</h3>
-    <p>The brief has everything on this page in a form Claude can work from: what you need, components, flows, the request shape, the rules, and the cleanup prompt. Copy it into a new conversation along with what you have (which phone, which computer, whether you want a server) and ask for a plan. The clients described here are Android and Windows; an iPhone or Mac version would need a different approach on the device side, though the server and prompts carry over.</p>
+    <p>The brief has everything on this page in a form Claude can work from: what you need, components, flows, the request shape, the rules, and the cleanup prompt. Copy it into a new conversation along with what you have (which phone, which computer, whether you want a server) and ask for a plan. The clients described here are Android, Windows and Mac, and the reference code for all three, plus the server, is on the page this one belongs to. An iPhone version would need a different approach on the device side, though the server and prompts carry over.</p>
   </div>
   <div class="brief-actions">
     <button class="btn" type="button" id="copyBrief">Copy brief for Claude</button>
@@ -859,7 +892,7 @@ Return your result in this exact format:
   </div>
 </section>
 
-<footer>Written in October 2026 from the source code of the Android app (v1.7), the Windows tray app and the transcription server, and updated on 23 October. Numbers such as timeouts and clip counts are the values in that code.</footer>
+<footer>Written in October 2026 from the source code of the Android app (v1.7), the Windows tray app and the transcription server, and updated on 23 October and on 23 November (the Mac app, one-computer setup, and the home server). Numbers such as timeouts and clip counts are the values in that code.</footer>
 </main>
 </div>
 </div>
@@ -871,19 +904,35 @@ This describes a personal voice-dictation system so it can be rebuilt from scrat
 
 ## What it does
 
-You tap a mic (Android) or press a hotkey (Windows), speak, and stop. The audio is transcribed by Whisper, cleaned up by a small language model (punctuation, paragraphs and filler removal, never rewording), and the text lands where you were typing: typed into the focused field on Android, or put on the clipboard on Windows.
+You tap a mic (Android) or press a hotkey (Windows or Mac), speak, and stop. The audio is transcribed by Whisper, cleaned up by a small language model (punctuation, paragraphs and filler removal, never rewording), and the text lands where you were typing: typed into the focused field on Android, or put on the clipboard on Windows and Mac.
 
 ## What you need
 
-- **A server** that is always on and that your phone and computer can reach privately (a VPN or a mesh network), running Node 20 or later.
-- **A Groq API key.** Groq runs both models. Only the server holds the key.
-- **Android 13 or later** for the floating mic, installed from outside the Play Store. Android asks you to "Allow restricted settings" before an accessibility service can be turned on, and Play Protect's app scanning may need to be off while you install.
+There are two ways to set it up. Start with the first unless you want dictation on your phone.
+
+- **On one computer.** The server runs on the same Windows PC or Mac as the desktop app and listens only on that computer, so other computers can't reach it. You need Node 20 or later, and either a Groq API key or a Whisper server of your own on that computer (see "Build it on one computer").
+- **With a home server.** An always-on computer that your phone and other computers can reach privately (a VPN or a mesh network), running Node 20 or later, with a Groq API key that only the server holds. The original runs this way, and it is what the phone app needs.
+
+For the apps:
+
 - **Windows 10 or 11 with Python 3.10 or later** for the tray app.
-- **Any modern browser** for the optional web page, served over HTTPS so the browser allows the microphone.
+- **macOS 13 or later** for the menu bar app, with Apple's command line tools and `uv`. The original runs on macOS 26.
+- **Android 13 or later** for the floating mic, installed from outside the Play Store. Android asks you to "Allow restricted settings" before an accessibility service can be turned on, and Play Protect's app scanning may need to be off while you install.
+- **Any modern browser** for the optional web page. It needs to be served over HTTPS, or from the same computer, so that the browser allows the microphone.
+
+## Build it on one computer
+
+This keeps everything on your own machine. With a local Whisper server your audio never leaves it; only the text goes to the cleanup model, unless that is local too.
+
+1. **Run the server.** In `code/reference-server/`, run `npm ci`, then `GROQ_API_KEY=<your key> node server.js`. It listens on `127.0.0.1:8093` and saves each recording and its text in `recordings/` next to it.
+2. **Run the desktop app.** Its default server address is `http://127.0.0.1:8093`, which is that server. On a Mac, `mac/install.sh` builds `Voice Key.app` in `~/Applications`. On Windows, run `uv sync`, then `uv run python -m voice_key_win` (or `run.vbs` to start it without a console window).
+3. **Keep the audio local, if you want to.** Run a Whisper server with an OpenAI-compatible API on the same computer (Speaches is one), then start the server with `VOICE_STT_BASE` set to its address and `VOICE_STT_MODEL` to its model name. For the cleanup step, either point `VOICE_CHAT_BASE` and `VOICE_CLEANUP_MODEL` at a local chat model behind an OpenAI-compatible API (Ollama has one), with `VOICE_CLEANUP_REASONING_EFFORT` set to empty for models that don't take that setting, or switch cleanup off in the app and use Whisper's text as it comes. With both local, set `GROQ_API_KEY` to any value: the server only checks that it is set.
+
+The original has only been measured with Groq, at about half a second per dictation on the server. A local Whisper and a local cleanup model will be slower, and how much slower depends on the computer and the models; that hasn't been measured. A small local model may also reword more than gpt-oss-20b does. Try it on your own dictations first.
 
 ## Components
 
-1. **Transcription server** (the original is about 370 lines of Node/Express, listening on 127.0.0.1). Endpoints: `POST /transcribe`, `GET /healthz` (server liveness only; Groq is not checked). It holds the Groq API key, saves the audio and a JSON record per dictation, and calls Groq at least twice. **It has no authentication**: it is reachable only over a private network, behind a reverse proxy that maps a path prefix to it and strips the prefix. Clients are configured with a base URL and call `<base>/transcribe`. Add authentication before exposing anything like this publicly.
+1. **Transcription server** (about 370 lines of Node/Express, listening on 127.0.0.1; this is the reference code, and the original has since grown into the larger service described under "My home server now"). Endpoints: `POST /transcribe`, `GET /healthz` (server liveness only; Groq is not checked). It holds the Groq API key, saves the audio and a JSON record per dictation, and calls Groq at least twice. **It has no authentication**: it is reachable only over a private network, behind a reverse proxy that maps a path prefix to it and strips the prefix. Clients are configured with a base URL and call `<base>/transcribe`. Add authentication before exposing anything like this publicly.
 2. **Android floating mic** (an AccessibilityService, Android 13+). A small disc beside any other keyboard (Gboard, say). It types into the focused field through the accessibility input connection (`FLAG_INPUT_METHOD_EDITOR`, `InputMethod.AccessibilityInputConnection.commitText`). An earlier version replaced the keyboard entirely; that was retired because a mic beside the user's own keyboard does the job better.
 3. **Windows tray app** (Python: sounddevice, soundfile, pystray, pywin32, tkinter).
    - **Hotkey and icon.** A global hotkey `Ctrl+Shift+;` (RegisterHotKey) toggles start and stop. The tray icon shows the state: grey ready, red recording, amber sending, a slash when the server is unreachable, a red badge when clips are queued.
@@ -891,7 +940,12 @@ You tap a mic (Android) or press a hotkey (Windows), speak, and stop. The audio 
    - **Sounds.** Recording started, recording stopped, one chime when the final text is on the clipboard, and short beeps at 15, 10 and 5 seconds before the safety stop. A notification previews the text.
    - **Settings** live in `%APPDATA%\voice-key-win\config.json`: endpoint, hotkey, device name (stored by name, since device indices renumber), sounds, notifications, recording window, max recording seconds (600), health poll seconds (30), request timeout seconds (120), queue max attempts (10), and the clipboard gap (0.3 s). When a default changes in a new version, a saved value equal to the old default moves to the new one, because the file holds every key and would otherwise pin the old value forever.
    - **Tray menu:** the status line, Microphone, Retry N queued, Open log, Open config, the Sounds, Notifications and Recording window toggles, and Quit.
-4. **Browser page** (optional). Records with MediaRecorder, shows the cleaned text with the raw text expandable, and copies it.
+4. **Mac menu bar app** (the same Python code as the Windows app for recording, sending, the queue and the safety stop; only the parts that touch the system differ).
+   - **Menu bar and window.** A menu bar icon with the same states and menu as the Windows tray, and the same recording window as a panel that never takes focus (PyObjC/AppKit). It has no Dock icon.
+   - **Hotkey.** `Ctrl+Shift+;`, registered as a Carbon hotkey, which needs no Accessibility or Input Monitoring permission.
+   - **Microphone permission.** macOS asks on behalf of the app that started the code. So the installer builds a small `Voice Key.app` whose executable is a compiled launcher that starts the project's Python as its child and waits. If the launcher replaced itself with Python instead (a shell script ending in `exec`), macOS could ask under Python's name, or not at all.
+   - **Clipboard, sounds and notifications** through NSPasteboard, `afplay` and `osascript`. Settings, log and queue live in `~/Library/Application Support/voice-key-mac/`.
+5. **Browser page** (optional). Records with MediaRecorder, shows the cleaned text with the raw text expandable, and copies it.
 
 Android Settings (shared preferences): server base URL, cleanup on/off (off sends `raw=1`), microphone choice (applied with `setPreferredDevice`), floating mic on/off, and the floating mic's docked edge and height. Settings also shows the recent-dictations list, stored in `filesDir/dictations.tsv` (last 10, survives restarts), and a status log in `filesDir/status-log.tsv` (last 50, with full error detail). Held text lives only in memory and is lost if the app process restarts.
 
@@ -916,8 +970,8 @@ GET /healthz → { "ok": true }
 
 1. **Record.**
    - Android: MediaRecorder, MPEG-4/AAC, 16 kHz, mono, 48 kbps, to `cacheDir/clip-<epoch ms>.m4a`. The accessibility service must use the `VOICE_RECOGNITION` source, the only one Android lets an accessibility service capture. Statuses shown: "Nothing recorded" (under 1000 bytes), "Recording too short" (MediaRecorder stop failed), and a retry prompt for any failed send.
-   - Windows: 16 kHz mono int16 in memory, encoded to FLAC in memory (lossless, and faster end to end than WAV).
-   - Safety stop: 5 minutes on Android, where the timer turns amber in the last 30 seconds; 10 minutes on Windows, with the warning beeps and the countdown in the recording window.
+   - Windows and Mac: 16 kHz mono int16 in memory, encoded to FLAC in memory (lossless, and faster end to end than WAV).
+   - Safety stop: 5 minutes on Android, where the timer turns amber in the last 30 seconds; 10 minutes on Windows and Mac, with the warning beeps and the countdown in the recording window.
 2. **Send.** One POST with the audio as the body. Android timeouts: 10 s to connect, 120 s to read.
 3. **Server saves first.** It mints an id (`<ISO timestamp to the second>_<6 random chars>`) and writes `recordings/<id>.<ext>` before calling anything that can fail.
 4. **Speech to text.** Groq `/openai/v1/audio/transcriptions`, model `whisper-large-v3-turbo`, `language=en`, no prompt.
@@ -942,7 +996,7 @@ GET /healthz → { "ok": true }
 6. **Server records** `recordings/<id>.json` with: id, timestamp, content type, bytes, user agent, device label, raw, cleaned, fmt and whether the client asked for it, both model names, both timings, and any cleanup warning or near-silence drop. A failure records `error` and `http_status` instead.
 7. **Deliver.**
    - Android: if the focused field is the same one that was focused when recording stopped, commit the text at the cursor. First add a space if the character before the cursor isn't whitespace. Track "same field" with an epoch counter that increments on every non-restarting `onStartInput` and on `onFinishInput`.
-   - Windows: put raw on the clipboard, wait 300 ms, then put cleaned, and play the one "ready" chime. Skip raw if it's identical. The user pastes cleaned with Ctrl+V. Raw is meant to sit one step back in clipboard history (Win+V), which reads the clipboard a moment after each change, so a copy replaced too soon is never recorded. 150 ms was too short. Even at 300 ms the history doesn't always keep both, and the original's user decided that was fine. Never type into a window, and never touch the clipboard for an empty transcript.
+   - Windows and Mac: put raw on the clipboard, wait 300 ms, then put cleaned, and play the one "ready" chime. Skip raw if it's identical. The user pastes cleaned with Ctrl+V. Raw is meant to sit one step back in clipboard history (Win+V), which reads the clipboard a moment after each change, so a copy replaced too soon is never recorded. 150 ms was too short. Even at 300 ms the history doesn't always keep both, and the original's user decided that was fine. Never type into a window, and never touch the clipboard for an empty transcript.
 
 ## States and recovery
 
@@ -1012,15 +1066,31 @@ The original once let you say "comma", "full stop" or "new paragraph" and get th
 7. Give a reasoning model room to think, judge its answer, retry once, then fall back to the raw text.
 8. Decide layout in code where you can: the model can't hear pauses.
 9. Keep model names configurable: Groq has withdrawn models with a day's notice.
-10. On Android, show the floating mic only while a keyboard is on screen. On Windows, never let the recording window take focus.
+10. On Android, show the floating mic only while a keyboard is on screen. On Windows and Mac, never let the recording window take focus.
+11. On a Mac, start Python from a compiled launcher that stays running. Then the microphone permission belongs to your app.
 
 ## Server or no server
 
-The original routes every client through one server. That keeps one copy of the prompts and models, one recordings archive, and the key off the devices. A simpler build for one person calls Groq directly from each app, with a key held in that app's settings: the same two calls and the same prompt. The trade-off is that a prompt or model change means updating every app. The save-the-audio-first rule then applies on the device.
+There are three shapes, from simplest to the original:
+
+- **No server.** Each app calls Groq directly, with a key in its settings: the same two calls and the same prompt. A prompt or model change then means updating every app. The save-the-audio-first rule then applies on the device.
+- **A server on the same computer.** One copy of the prompts and models, one recordings folder, and the option of a local Whisper. This is "Build it on one computer" above.
+- **A home server.** The original's shape. Every device sends to one always-on computer over a private network, so the phone, the PC and the Mac share the prompts, the models, the key and one archive.
+
+## My home server now
+
+Since this brief was first written, the original's server has become a larger speech service, which will also take meeting recordings. It is not in the reference code, because most of it is about running one particular machine safely. The ideas are what you might borrow:
+
+- **Every recording is kept**, encrypted on disk to two keys: one the service holds and a recovery key kept offline.
+- **Old recordings can be found and re-run** with a different model or prompt, and each result is stored as a new version beside the old one, so a change can be judged on real dictations before it goes live.
+- **A guard on the cleanup step.** If the cleaned text changes more than a quarter of the words on a dictation of 40 words or more, it counts as a rewrite: the cleanup is tried once more, then Whisper's text is used instead.
+- **Run like a small production service:** its own system user, read-only releases that only an approved deploy can change, nightly integrity checks and index backups, and phone alerts when something needs attention.
+
+The "How it works" page shows how the devices, this service and the meeting recorder fit together.
 
 ## The cleanup prompt
 
-`{{input}}` is replaced by the raw transcript, and `{{paragraphs}}` by one of the two paragraph rules below, chosen by the transcript's word count.
+`{{input}}` is replaced by the raw transcript, and `{{paragraphs}}` by one of the two paragraph rules below, chosen by the transcript's word count. `{{names}}` adds a rule listing names and terms to spell correctly, from a file of one name per line (see `prompts.js`); with no file it is replaced by nothing. The original has it switched off: with it on, the cleanup rewrote a 377-word dictation in 2 of 4 runs.
 
 ```
 You are cleaning up a raw speech-to-text transcript so the speaker can paste it directly into a chat thread. The output will be auto-copied to the clipboard, so the speaker may not re-read carefully.
@@ -1033,7 +1103,7 @@ Make ONLY these changes:
    - "sort of" and "kind of" used as hedges before a verb, adjective or phrase: "we can kind of talk about it" → "we can talk about it"; "it's sort of too bouncy" → "it's too bouncy". Keep them when they mean a type of: "some kind of widget", "a sort of homebrew version", "this kind of thing".
    - "you know" and "I mean" when meaningless.
    Delete only the tic itself and fix the punctuation around it; never rephrase the sentence to absorb it. Every other word stays, including "maybe", "just", "so", "and", "actually", "I guess", "I think" and sentence-opening "And" or "So": they are how the speaker talks, not filler. If deleting a tic would leave the sentence ungrammatical, keep the tic.
-4. Fix obvious Whisper transcription slips where the correction is unambiguous from immediate context (e.g. "rank is the just a list" → "rank is just a list", duplicated words, mis-split words, a contraction missing its ending such as "they don control" → "they don't control" or "that true" → "that's true"). Only fix if you are highly confident.
+4. Fix obvious Whisper transcription slips where the correction is unambiguous from immediate context (e.g. "rank is the just a list" → "rank is just a list", duplicated words, mis-split words, a contraction missing its ending such as "they don control" → "they don't control" or "that true" → "that's true"). Only fix if you are highly confident.{{names}}
 
 Do NOT:
 - Swap any word for a synonym, even if the synonym seems more natural.
@@ -1065,6 +1135,37 @@ At 150 words or more:
 ```
 Split the text into paragraphs where the topic changes, with one blank line between paragraphs. Paragraphs run to about 80-150 words each, so a 300-word transcript usually has 2 or 3 and an 800-word one about 6. Never put each sentence on its own line, and never end a line with spaces.
 ```
+
+## Reference code
+
+The `code/` folder next to this page has three parts, copied from the original with names and addresses replaced. Each passes its own tests.
+
+**`reference-server/`**, the server for one computer or a home server (`npm ci`, then `node --test`):
+
+- `server.js`: the request and its answer, saving the audio first, the near-silence check, the Whisper and cleanup calls, judging the answer with one retry and the fall-back to raw text, and the JSON record. The settings are environment variables near the top: `VOICE_PORT`, `VOICE_STT_BASE`, `VOICE_CHAT_BASE`, `VOICE_STT_MODEL`, `VOICE_CLEANUP_MODEL`, `VOICE_CLEANUP_REASONING_EFFORT` (empty to leave it out), `VOICE_RETENTION_DAYS`.
+- `prompts.js`: the cleanup prompt, the paragraph rule, the layout tidy-up in code, and the check for Whisper reciting a prompt.
+- `retention.js`: deleting recordings older than N days (0 keeps everything).
+- `public/`: the browser page.
+
+**`desktop-client/`**, the Windows tray app and the Mac menu bar app (`uv sync --extra dev`, then `uv run pytest`):
+
+- `src/voice_key_win/app.py`: the states, the clipboard order, and the queue with its drain and give-up rules.
+- `recorder.py`: recording, FLAC encoding, and choosing the microphone by name.
+- `queuestore.py`: the queue on disk.
+- `config.py`: the settings and how a changed default reaches an existing install.
+- `overlay.py` and `tray.py`: the recording window and the icon states.
+- `winglue.py`: the Windows hotkey, the clipboard and the window that never takes focus.
+- `src/voice_key_mac/`: the Mac front end. `macui.py` is the menu bar and panel, `bundle.py` builds `Voice Key.app` and its launcher, and `instance.py` stops a second copy starting. `mac/install.sh` puts it together.
+- `sounds/`: four simple tones made for this copy. The original uses library sounds that can't be shared.
+
+**`android/`**, the floating mic (`./gradlew testDebugUnitTest assembleDebug`; set your server's address in the app's Settings):
+
+- `FloatingDictationService.kt`: when the mic shows, tracking which field is focused, and typing the text in.
+- `FloatingControl.kt` and `FloatingRules.kt`: the disc, its recording pill and its visibility rules.
+- `DictationEngine.kt` and `DictationRules.kt`: recording, the round trip, holding text and retrying failed sends.
+- `TranscribeClient.kt` and `Connectivity.kt`: the request and the connection check.
+- `FloatingPanel.kt`, `PanelRules.kt` and `DictationHistory.kt`: the long-press panel of recent dictations.
+- `Updater.kt`, `UpdateRules.kt` and `UpdateReceiver.kt`: installing a newer build from the app's own Settings.
 
 </script>
 

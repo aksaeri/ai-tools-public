@@ -1,6 +1,7 @@
 title: Voice Key
 order: 1
-summary: Dictate on your phone or PC. Tap, speak and tap again, and cleaned-up text lands where you were typing, in about half a second.
+summary: Dictate on your phone, PC or Mac. Tap or press a key, speak, and cleaned-up text lands where you were typing, in about half a second.
+code: true
 art: demo/art.webp
 art_title: Even-odd bars (light)
 animation:
@@ -22,15 +23,21 @@ where:
       - Windows 10 or 11
     notes:
       - A hotkey starts and stops recording. The cleaned-up text goes on the clipboard.
+  - label: Mac
+    needs:
+      - macOS 13 or later, with Apple's command line tools and uv
+    notes:
+      - New. The same app as on Windows, in the menu bar, with the same hotkey. It asks for the microphone once, as Voice Key.
   - label: Browser
     needs:
-      - A page served over HTTPS on your private network, so the microphone works
+      - A page served over HTTPS, or from the same computer, so the browser allows the microphone
   - label: Your server
     tag: false
     status: What it needs
     needs:
-      - An always-on computer your phone and PC can reach privately, such as over a VPN or mesh network
-      - A Groq API key, which only the server holds
+      - "Simplest: the small server runs on the same PC or Mac, and with a local Whisper your audio never leaves it"
+      - For the phone, an always-on computer your devices can reach privately, such as over a VPN or mesh network
+      - A Groq API key, held only by the server, unless both Whisper and the cleanup model run locally
 media:
   - video: demo/video/clip-mic.mp4
     poster: demo/video/clip-mic.jpg
@@ -46,5 +53,5 @@ media:
 brief: demo/voice-key-brief.md
 llms: demo/llms.txt
 links:
-  - label: How it works, step by step
+  - label: How it works, step by step, and how my devices talk to one server
     href: demo/how-it-works/

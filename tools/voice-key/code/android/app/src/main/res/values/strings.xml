@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Voice Key</string>
+    <string name="status_no_permission">Mic permission needed — tap mic to grant</string>
+    <string name="floating_service_label">Voice Key floating mic</string>
+    <string name="floating_service_description">Shows a small floating mic beside your normal keyboard while you type. Tap it to dictate, and the transcript is typed into the field you are in. Voice Key reads only the character before the cursor, to decide whether to add a space. It also checks which kinds of window are on screen, so the mic shows only while a keyboard is up. It never reads what any window contains.</string>
+</resources>

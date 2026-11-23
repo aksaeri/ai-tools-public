@@ -1,0 +1,24 @@
+[project]
+name = "voice-key-win"
+version = "0.1.0"
+description = "Voice Key for Windows (tray) and macOS (menu bar): dictation through your own Whisper server"
+requires-python = ">=3.10"
+dependencies = [
+    "sounddevice>=0.5.0",  # WasapiSettings(auto_convert=) needs 0.5.x; 0.4.6 TypeErrors at construction
+    "soundfile>=0.12.1",
+    "pystray>=0.19.5",
+    "Pillow>=10.0.0",
+    "pywin32>=306; sys_platform == 'win32'",
+    "pyobjc-framework-Cocoa>=10.3; sys_platform == 'darwin'",  # menu bar + recording window (mac spike)
+    "quickmachotkey>=2025.7.28; sys_platform == 'darwin'",     # Ctrl+Shift+; without Accessibility permission
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/voice_key_win", "src/voice_key_mac"]

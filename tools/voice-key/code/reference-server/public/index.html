@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#17879B" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="voice" />
+<title>voice — aks</title>
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --teal: #17879B;
+    --teal-light: #5FAFBE;
+    --teal-dark: #0F5C6B;
+    --text: #1A1A1A;
+    --muted: #6B6B6B;
+    --bg: #FAFAF7;
+    --white: #FFFFFF;
+    --danger: #B33A3A;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #F2F0EA;
+      --muted: #A6A39A;
+      --bg: #14171A;
+      --white: #1E2226;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  main {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 24px 20px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-height: 100vh;
+  }
+  /* When launched from the home screen as a PWA, give a touch more top
+     padding so the status bar doesn't crowd the wordmark. */
+  @media (display-mode: standalone) {
+    main { padding-top: max(32px, env(safe-area-inset-top)); }
+    footer { padding-bottom: env(safe-area-inset-bottom); }
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .wordmark {
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+  }
+  .title {
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--teal);
+  }
+  .mic-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    margin-top: 8px;
+  }
+  button.mic {
+    appearance: none;
+    border: none;
+    width: 168px;
+    height: 168px;
+    border-radius: 50%;
+    background: var(--teal);
+    color: var(--white);
+    box-shadow: 0 8px 24px rgba(15, 92, 107, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.15s ease, box-shadow 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button.mic:active { transform: scale(0.96); }
+  button.mic[data-state="recording"] {
+    background: var(--danger);
+    box-shadow: 0 8px 24px rgba(179, 58, 58, 0.35);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  button.mic[data-state="working"] {
+    background: var(--teal-dark);
+    cursor: progress;
+  }
+  button.mic[disabled] { opacity: 0.6; cursor: not-allowed; }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 8px 24px rgba(179, 58, 58, 0.35); }
+    50% { box-shadow: 0 8px 32px rgba(179, 58, 58, 0.55); }
+  }
+  .mic svg { width: 56px; height: 56px; }
+  .device-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: -4px;
+  }
+  .device-row label {
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: lowercase;
+    letter-spacing: 0.04em;
+  }
+  .device-row select {
+    appearance: none;
+    background: var(--white);
+    color: var(--text);
+    border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font: inherit;
+    font-size: 13px;
+    max-width: 240px;
+  }
+  .device-active {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+    min-height: 18px;
+  }
+  .device-active .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--teal);
+    box-shadow: 0 0 0 0 rgba(23, 135, 155, 0.6);
+    animation: livePulse 1.4s ease-in-out infinite;
+  }
+  @keyframes livePulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(23, 135, 155, 0.5); }
+    50%      { box-shadow: 0 0 0 6px rgba(23, 135, 155, 0); }
+  }
+  .status {
+    font-size: 14px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    min-height: 20px;
+    text-align: center;
+  }
+  .timer { font-weight: 600; color: var(--text); }
+
+  .transcript {
+    background: var(--white);
+    border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .transcript[hidden] { display: none; }
+  textarea {
+    width: 100%;
+    min-height: 160px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+    resize: vertical;
+    outline: none;
+    padding: 0;
+  }
+  .actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  button.action {
+    appearance: none;
+    border: 1px solid var(--teal);
+    background: var(--teal);
+    color: var(--white);
+    font: inherit;
+    font-weight: 600;
+    font-size: 14px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button.action.ghost {
+    background: transparent;
+    color: var(--teal);
+  }
+  button.action:active { transform: scale(0.98); }
+  button.action[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+  .meta {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .raw-wrap {
+    margin-top: -4px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .raw-wrap summary {
+    cursor: pointer;
+    user-select: none;
+    padding: 4px 0;
+  }
+  .raw-wrap summary:hover { color: var(--text); }
+  .raw {
+    margin: 8px 0 0;
+    padding: 10px 12px;
+    background: color-mix(in srgb, var(--muted) 8%, transparent);
+    border-radius: 8px;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .warn {
+    color: #B8860B;
+    font-size: 12px;
+  }
+  .error {
+    color: var(--danger);
+    font-size: 13px;
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+    border-radius: 10px;
+    padding: 10px 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom) + 28px);
+    transform: translateX(-50%) translateY(20px);
+    background: var(--text);
+    color: var(--bg);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 16px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 10;
+  }
+  .toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  footer {
+    margin-top: auto;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    padding-top: 24px;
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="wordmark">aks</span>
+    <span class="title">voice notes</span>
+  </header>
+
+  <section class="mic-wrap">
+    <button class="mic" id="micBtn" data-state="idle" aria-label="Start recording">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <line x1="12" y1="19" x2="12" y2="22"/>
+        <line x1="8" y1="22" x2="16" y2="22"/>
+      </svg>
+    </button>
+    <div class="status" id="status">tap to record</div>
+    <div class="device-row" id="deviceRow">
+      <label for="deviceSelect">input</label>
+      <select id="deviceSelect">
+        <option value="">system default</option>
+      </select>
+    </div>
+    <div class="device-active" id="deviceActive" hidden>
+      <span class="dot"></span>
+      <span id="deviceActiveLabel">—</span>
+    </div>
+  </section>
+
+  <section class="transcript" id="result" hidden>
+    <textarea id="text" spellcheck="true" autocapitalize="sentences"></textarea>
+    <div class="actions">
+      <button class="action" id="copyBtn" type="button">copy</button>
+      <button class="action ghost" id="clearBtn" type="button">clear</button>
+    </div>
+    <details class="raw-wrap" id="rawWrap">
+      <summary>show raw transcript</summary>
+      <pre class="raw" id="rawText"></pre>
+    </details>
+    <div class="meta" id="meta"></div>
+  </section>
+
+  <div class="error" id="error" hidden></div>
+
+  <footer>private · groq whisper-large-v3-turbo</footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite">copied</div>
+
+<script>
+(() => {
+  const micBtn = document.getElementById('micBtn');
+  const statusEl = document.getElementById('status');
+  const result = document.getElementById('result');
+  const textEl = document.getElementById('text');
+  const copyBtn = document.getElementById('copyBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const metaEl = document.getElementById('meta');
+  const errorEl = document.getElementById('error');
+  const toast = document.getElementById('toast');
+  const rawWrap = document.getElementById('rawWrap');
+  const rawText = document.getElementById('rawText');
+  const deviceRow = document.getElementById('deviceRow');
+  const deviceSelect = document.getElementById('deviceSelect');
+  const deviceActive = document.getElementById('deviceActive');
+  const deviceActiveLabel = document.getElementById('deviceActiveLabel');
+  const DEVICE_STORAGE_KEY = 'voice-notes:deviceId';
+  let activeDeviceInfo = null;
+
+  let mediaRecorder = null;
+  let chunks = [];
+  let recStarted = 0;
+  let timerInterval = null;
+  let stream = null;
+
+  function setStatus(s) { statusEl.innerHTML = s; }
+  function showError(msg) {
+    errorEl.hidden = false;
+    errorEl.textContent = msg;
+  }
+  function clearError() {
+    errorEl.hidden = true;
+    errorEl.textContent = '';
+  }
+  function flashToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('visible');
+    setTimeout(() => toast.classList.remove('visible'), 1400);
+  }
+  function fmtTime(ms) {
+    const s = Math.floor(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function pickMime() {
+    const candidates = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/mp4;codecs=mp4a.40.2',
+      'audio/mp4',
+      'audio/ogg;codecs=opus',
+    ];
+    for (const m of candidates) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+    }
+    return '';
+  }
+
+  async function startRecording() {
+    clearError();
+    if (!navigator.mediaDevices?.getUserMedia) {
+      showError('this browser has no microphone access');
+      return;
+    }
+    const chosenId = deviceSelect.value || localStorage.getItem(DEVICE_STORAGE_KEY) || null;
+    const audioConstraints = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    };
+    if (chosenId) audioConstraints.deviceId = { exact: chosenId };
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+    } catch (err) {
+      // Fall back to default mic if the saved deviceId is no longer available.
+      if (chosenId && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError')) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: { ...audioConstraints, deviceId: undefined } });
+        } catch (err2) {
+          showError(`mic permission denied: ${err2.message}`);
+          return;
+        }
+      } else {
+        showError(`mic permission denied: ${err.message}`);
+        return;
+      }
+    }
+    // After the first granted permission, device labels become available.
+    refreshDevices();
+    // Capture the actual track in use — this is the source of truth for which
+    // mic the OS handed us, regardless of what the dropdown said.
+    captureActiveTrack();
+    const mime = pickMime();
+    try {
+      const opts = { audioBitsPerSecond: 64000 };
+      if (mime) opts.mimeType = mime;
+      mediaRecorder = new MediaRecorder(stream, opts);
+    } catch (err) {
+      showError(`MediaRecorder failed: ${err.message}`);
+      stream.getTracks().forEach(t => t.stop());
+      return;
+    }
+    chunks = [];
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    mediaRecorder.onstop = onStopRecording;
+    mediaRecorder.onerror = (e) => showError(`recorder error: ${e.error?.message || e.error}`);
+    mediaRecorder.start();
+    recStarted = Date.now();
+    micBtn.dataset.state = 'recording';
+    micBtn.setAttribute('aria-label', 'Stop recording');
+    setStatus('<span class="timer">0:00</span> · tap to stop');
+    timerInterval = setInterval(() => {
+      setStatus(`<span class="timer">${fmtTime(Date.now() - recStarted)}</span> · tap to stop`);
+    }, 250);
+  }
+
+  function stopRecording() {
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
+    mediaRecorder.stop();
+    clearInterval(timerInterval);
+    micBtn.dataset.state = 'working';
+    micBtn.disabled = true;
+    setStatus('transcribing…');
+  }
+
+  async function onStopRecording() {
+    stream.getTracks().forEach(t => t.stop());
+    const mime = mediaRecorder.mimeType || 'audio/webm';
+    const blob = new Blob(chunks, { type: mime });
+    const recDuration = (Date.now() - recStarted) / 1000;
+    if (blob.size < 200) {
+      resetMic();
+      showError('recording too short');
+      return;
+    }
+    try {
+      const t0 = Date.now();
+      const headers = { 'Content-Type': mime };
+      if (activeDeviceInfo) {
+        // Header is ASCII-safe; labels can contain unicode → URL-encode.
+        headers['X-Device-Info'] = encodeURIComponent(JSON.stringify(activeDeviceInfo));
+      }
+      const r = await fetch('./transcribe', {
+        method: 'POST',
+        headers,
+        body: blob,
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        resetMic();
+        showError(`server: ${data.error || r.statusText}`);
+        return;
+      }
+      const roundtrip = (Date.now() - t0) / 1000;
+      await onTranscript(data, { recDuration, roundtrip });
+    } catch (err) {
+      resetMic();
+      showError(`upload failed: ${err.message}`);
+    }
+  }
+
+  async function onTranscript(data, info) {
+    resetMic();
+    result.hidden = false;
+    const cleaned = (data.cleaned || '').trim();
+    const raw = (data.raw || '').trim();
+    const shown = cleaned || raw;
+    const existing = textEl.value.trim();
+    textEl.value = existing ? `${existing}\n\n${shown}` : shown;
+
+    if (raw && cleaned && raw !== cleaned) {
+      rawWrap.hidden = false;
+      rawText.textContent = raw;
+    } else {
+      rawWrap.hidden = true;
+      rawText.textContent = '';
+    }
+
+    const bits = [
+      `${info.recDuration.toFixed(1)}s recorded`,
+      `stt ${(data.stt_s || 0).toFixed(1)}s`,
+    ];
+    if (data.cleanup_s) bits.push(`clean ${data.cleanup_s.toFixed(1)}s`);
+    bits.push(`${(data.bytes / 1024).toFixed(0)} KB`);
+    if (activeDeviceInfo?.label) bits.push(`mic: ${activeDeviceInfo.label}`);
+    let metaHtml = bits.join(' · ');
+    if (data.cleanup_warning) {
+      metaHtml += ` <span class="warn">· ${data.cleanup_warning}</span>`;
+    }
+    metaEl.innerHTML = metaHtml;
+
+    setStatus('done — tap to record more');
+    const copied = await copyText(textEl.value);
+    if (copied) flashToast('copied ✓');
+    textEl.focus();
+    textEl.setSelectionRange(textEl.value.length, textEl.value.length);
+  }
+
+  function resetMic() {
+    micBtn.dataset.state = 'idle';
+    micBtn.disabled = false;
+    micBtn.setAttribute('aria-label', 'Start recording');
+  }
+
+  async function copyText(s) {
+    try {
+      await navigator.clipboard.writeText(s);
+      return true;
+    } catch {
+      try {
+        textEl.select();
+        const ok = document.execCommand('copy');
+        textEl.setSelectionRange(textEl.value.length, textEl.value.length);
+        return ok;
+      } catch { return false; }
+    }
+  }
+
+  function captureActiveTrack() {
+    if (!stream) return;
+    const track = stream.getAudioTracks()[0];
+    if (!track) return;
+    const settings = track.getSettings ? track.getSettings() : {};
+    activeDeviceInfo = {
+      label: track.label || '(unlabeled)',
+      deviceId: settings.deviceId || null,
+      groupId: settings.groupId || null,
+      sampleRate: settings.sampleRate || null,
+      channelCount: settings.channelCount || null,
+      echoCancellation: settings.echoCancellation,
+      noiseSuppression: settings.noiseSuppression,
+      autoGainControl: settings.autoGainControl,
+    };
+    deviceActiveLabel.textContent = activeDeviceInfo.label;
+    deviceActive.hidden = false;
+  }
+
+  async function refreshDevices() {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    let devices;
+    try {
+      devices = await navigator.mediaDevices.enumerateDevices();
+    } catch { return; }
+    const inputs = devices.filter(d => d.kind === 'audioinput' && d.deviceId);
+    const saved = localStorage.getItem(DEVICE_STORAGE_KEY);
+    const prior = deviceSelect.value;
+    deviceSelect.innerHTML = '';
+    // "" = let the OS pick. Stays useful when only one device is known but
+    // its label is hidden (pre-permission) or when the user wants no override.
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = '';
+    defaultOpt.textContent = 'system default';
+    deviceSelect.appendChild(defaultOpt);
+    for (const d of inputs) {
+      const opt = document.createElement('option');
+      opt.value = d.deviceId;
+      opt.textContent = d.label || `mic ${deviceSelect.options.length}`;
+      deviceSelect.appendChild(opt);
+    }
+    // Selection priority:
+    //  1. whatever the user has on the dropdown right now (preserve in-session)
+    //  2. their saved deviceId from localStorage
+    //  3. on Android, prefer "Speakerphone" — bottom mic, best wideband audio
+    //  4. else "system default" (empty string)
+    const target = inputs.find(d => d.deviceId === prior)?.deviceId
+      || inputs.find(d => d.deviceId === saved)?.deviceId
+      || inputs.find(d => /speakerphone/i.test(d.label))?.deviceId
+      || '';
+    deviceSelect.value = target;
+    deviceRow.hidden = false;
+  }
+
+  deviceSelect.addEventListener('change', () => {
+    if (deviceSelect.value) localStorage.setItem(DEVICE_STORAGE_KEY, deviceSelect.value);
+  });
+  if (navigator.mediaDevices?.addEventListener) {
+    navigator.mediaDevices.addEventListener('devicechange', refreshDevices);
+  }
+  // Try once on page load — works fully only after a prior permission grant.
+  refreshDevices();
+
+  // Register the service worker so Edge/Chrome offer "Install app" and the
+  // standalone home-screen launch behaves correctly. No-op cache strategy.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch((err) => {
+        console.warn('sw register failed:', err);
+      });
+    });
+  }
+
+  micBtn.addEventListener('click', () => {
+    if (micBtn.dataset.state === 'recording') {
+      stopRecording();
+    } else if (micBtn.dataset.state === 'idle') {
+      startRecording();
+    }
+  });
+  copyBtn.addEventListener('click', async () => {
+    if (await copyText(textEl.value)) flashToast('copied ✓');
+    else flashToast('copy failed');
+  });
+  clearBtn.addEventListener('click', () => {
+    textEl.value = '';
+    metaEl.textContent = '';
+    result.hidden = true;
+    setStatus('tap to record');
+  });
+
+  // Spacebar toggle (handy on desktop, harmless on mobile)
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && document.activeElement !== textEl) {
+      e.preventDefault();
+      if (micBtn.dataset.state === 'recording') stopRecording();
+      else if (micBtn.dataset.state === 'idle') startRecording();
+    }
+  });
+})();
+</script>
+</body>
+</html>

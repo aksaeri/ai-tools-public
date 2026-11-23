@@ -1,0 +1,5 @@
+<resources>
+    <!-- AKS brand teal. teal_dark is the launcher icon's background. -->
+    <color name="teal">#17879B</color>
+    <color name="teal_dark">#0F5C6B</color>
+</resources>
