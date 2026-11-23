@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const SWEEPABLE = /\.(m4a|webm|ogg|wav|mp3|json)$/i;
+const SWEEPABLE = /\.(m4a|webm|ogg|wav|mp3|flac|json)$/i;
 
 export function sweep(dir, days, now = Date.now()) {
   if (!days || days <= 0) return { deleted: 0, freedBytes: 0 };

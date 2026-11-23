@@ -19,4 +19,4 @@ The code behind https://tools.aksaeri.com/tools/voice-key/, published so you can
 
 ## Not a release
 
-This is reference code, not a supported product. It has no login of its own: keep the server on your own computer or a private network, and don't expose it to the internet as it is.
+This is reference code, not a supported product. It has no login of its own, so it relies on being reachable only from your own computer or a private network that only your devices can join. It refuses requests addressed to unknown host names and posts from other web sites, so a page open in your browser can't use it; anything else that can reach it can. Don't expose it to the internet as it is.

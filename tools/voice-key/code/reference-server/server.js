@@ -16,6 +16,7 @@ import {
   normaliseTypography,
 } from "./prompts.js";
 import { scheduleSweep } from "./retention.js";
+import { hostGuard, transcribeGuard, cleanDeviceInfo, createGate } from "./lib/guard.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -194,9 +195,27 @@ async function recoverFromPromptEcho(raw, prompt, buf, ext, contentType) {
 
 const app = express();
 
+// A web page open in a browser on this computer (or your private network)
+// can send requests here. Refuse Host names that could be DNS-rebinding
+// targets; extra names go in VOICE_ALLOWED_HOSTS (comma-separated).
+app.use(hostGuard((process.env.VOICE_ALLOWED_HOSTS || "").split(",").map((h) => h.trim()).filter(Boolean)));
+// A few transcriptions at a time; the rest wait, then 429.
+const transcribeGate = createGate({ concurrent: 4, queue: 32 });
+
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 app.use(
   "/transcribe",
+  // Audio only and same site only: a web page can't post here without
+  // the browser asking first.
+  transcribeGuard(),
+  (req, res, next) => {
+    transcribeGate
+      .run(() => new Promise((done) => { res.on("close", done); next(); }))
+      .catch((err) => {
+        if (err.code !== "busy") throw err;
+        res.status(429).json({ error: "busy, try again shortly" });
+      });
+  },
   express.raw({ type: () => true, limit: "50mb" }),
 );
 
@@ -216,15 +235,8 @@ app.post("/transcribe", async (req, res) => {
   const fmtRequested = req.query.fmt === "1";
   const fmt = SPOKEN_FORMATTING && !skipCleanup && fmtRequested;
 
-  let deviceInfo = null;
-  const deviceHeader = req.headers["x-device-info"];
-  if (deviceHeader) {
-    try {
-      deviceInfo = JSON.parse(decodeURIComponent(deviceHeader));
-    } catch {
-      deviceInfo = { label: "(unparseable header)" };
-    }
-  }
+  // Only a short single-line label is kept, so a client can't forge log lines.
+  const deviceInfo = cleanDeviceInfo(req.headers["x-device-info"]);
 
   // Identity and the audio itself are established up front, so every exit
   // below — success or failure — refers to a clip that is already on disk.

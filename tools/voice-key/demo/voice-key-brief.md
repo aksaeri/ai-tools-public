@@ -17,7 +17,7 @@ For the apps:
 
 - **Windows 10 or 11 with Python 3.10 or later** for the tray app.
 - **macOS 13 or later** for the menu bar app, with Apple's command line tools and `uv`. The original runs on macOS 26.
-- **Android 13 or later** for the floating mic, installed from outside the Play Store. Android asks you to "Allow restricted settings" before an accessibility service can be turned on, and Play Protect's app scanning may need to be off while you install.
+- **Android 13 or later** for the floating mic, installed from outside the Play Store. Android asks you to "Allow restricted settings" before an accessibility service can be turned on, and Play Protect's app scanning may need to be off while you install. Turn it back on afterwards.
 - **Any modern browser** for the optional web page. It needs to be served over HTTPS, or from the same computer, so that the browser allows the microphone.
 
 ## Build it on one computer
@@ -32,7 +32,7 @@ The original has only been measured with Groq, at about half a second per dictat
 
 ## Components
 
-1. **Transcription server** (about 370 lines of Node/Express, listening on 127.0.0.1; this is the reference code, and the original has since grown into the larger service described under "My home server now"). Endpoints: `POST /transcribe`, `GET /healthz` (server liveness only; Groq is not checked). It holds the Groq API key, saves the audio and a JSON record per dictation, and calls Groq at least twice. **It has no authentication**: it is reachable only over a private network, behind a reverse proxy that maps a path prefix to it and strips the prefix. Clients are configured with a base URL and call `<base>/transcribe`. Add authentication before exposing anything like this publicly.
+1. **Transcription server** (about 370 lines of Node/Express, listening on 127.0.0.1; this is the reference code, and the original has since grown into the larger service described under "My home server now"). Endpoints: `POST /transcribe`, `GET /healthz` (server liveness only; Groq is not checked). It holds the Groq API key, saves the audio and a JSON record per dictation, and calls Groq at least twice. **It has no login.** It relies on being reachable only from your own computer or a private network that only your devices can join, behind a reverse proxy that maps a path prefix to it and strips the prefix. Clients are configured with a base URL and call `<base>/transcribe`. A web page open in your browser can still send requests to it, so the reference code refuses requests addressed to unknown host names (DNS rebinding), takes only audio at `/transcribe`, refuses other sites' requests, and runs a few transcriptions at a time. Add a login before exposing anything like this more widely.
 2. **Android floating mic** (an AccessibilityService, Android 13+). A small disc beside any other keyboard (Gboard, say). It types into the focused field through the accessibility input connection (`FLAG_INPUT_METHOD_EDITOR`, `InputMethod.AccessibilityInputConnection.commitText`). An earlier version replaced the keyboard entirely; that was retired because a mic beside the user's own keyboard does the job better.
 3. **Windows tray app** (Python: sounddevice, soundfile, pystray, pywin32, tkinter).
    - **Hotkey and icon.** A global hotkey `Ctrl+Shift+;` (RegisterHotKey) toggles start and stop. The tray icon shows the state: grey ready, red recording, amber sending, a slash when the server is unreachable, a red badge when clips are queued.
@@ -96,7 +96,7 @@ GET /healthz → { "ok": true }
 6. **Server records** `recordings/<id>.json` with: id, timestamp, content type, bytes, user agent, device label, raw, cleaned, fmt and whether the client asked for it, both model names, both timings, and any cleanup warning or near-silence drop. A failure records `error` and `http_status` instead.
 7. **Deliver.**
    - Android: if the focused field is the same one that was focused when recording stopped, commit the text at the cursor. First add a space if the character before the cursor isn't whitespace. Track "same field" with an epoch counter that increments on every non-restarting `onStartInput` and on `onFinishInput`.
-   - Windows and Mac: put raw on the clipboard, wait 300 ms, then put cleaned, and play the one "ready" chime. Skip raw if it's identical. The user pastes cleaned with Ctrl+V. Raw is meant to sit one step back in clipboard history (Win+V), which reads the clipboard a moment after each change, so a copy replaced too soon is never recorded. 150 ms was too short. Even at 300 ms the history doesn't always keep both, and the original's user decided that was fine. Never type into a window, and never touch the clipboard for an empty transcript.
+   - Windows and Mac: put raw on the clipboard, wait 300 ms, then put cleaned, and play the one "ready" chime. Skip raw if it's identical. The user pastes cleaned with Ctrl+V. Raw is meant to sit one step back in clipboard history (Win+V), which reads the clipboard a moment after each change, so a copy replaced too soon is never recorded. 150 ms was too short. Even at 300 ms the history doesn't always keep both, and the original's user decided that was fine. Never type into a window, and never touch the clipboard for an empty transcript. Dictated text stays in the clipboard (and in Windows' clipboard history) until something replaces it, and a failed clip stays in the queue folder until it is sent or deleted.
 
 ## States and recovery
 
@@ -181,10 +181,10 @@ There are three shapes, from simplest to the original:
 
 Since this brief was first written, the original's server has become a larger speech service, which will also take meeting recordings. It is not in the reference code, because most of it is about running one particular machine safely. The ideas are what you might borrow:
 
-- **Every recording is kept**, encrypted on disk to two keys: one the service holds and a recovery key kept offline.
+- **Every recording is kept**, encrypted, with a recovery key kept somewhere else.
 - **Old recordings can be found and re-run** with a different model or prompt, and each result is stored as a new version beside the old one, so a change can be judged on real dictations before it goes live.
 - **A guard on the cleanup step.** If the cleaned text changes more than a quarter of the words on a dictation of 40 words or more, it counts as a rewrite: the cleanup is tried once more, then Whisper's text is used instead.
-- **Run like a small production service:** its own system user, read-only releases that only an approved deploy can change, nightly integrity checks and index backups, and phone alerts when something needs attention.
+- **It runs as its own locked-down service**, checks itself every night, and tells me when something needs attention.
 
 The "How it works" page shows how the devices, this service and the meeting recorder fit together.
 

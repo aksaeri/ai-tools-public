@@ -17,7 +17,7 @@ where:
       - Android 13 or later
       - Installing the app yourself, with the accessibility permission
     notes:
-      - Android's "Allow restricted settings" step is needed, and Play Protect scanning has to be off during the install.
+      - Android's "Allow restricted settings" step is needed, and Play Protect scanning has to be off during the install. Turn it back on afterwards.
   - label: Windows PC
     needs:
       - Windows 10 or 11
