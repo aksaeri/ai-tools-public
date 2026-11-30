@@ -1,0 +1,26 @@
+# muesli: how it works
+
+> A personal recorder for calls that a meeting bot can't join, written up so another person (or their AI assistant) can rebuild their own. A Windows or Mac app records your microphone and the computer's sound as two separate tracks and uploads them to a small server, which removes the echo, transcribes each track, asks you to name the speakers on a review page, and files a markdown note. This file is a summary. For rebuilding, use the full brief: [muesli-brief.md](muesli-brief.md).
+
+## The system in brief
+
+- Recorder apps: Windows (Python tray app; Ctrl+Alt+R record/stop, Ctrl+Alt+P pause) and Mac (a Swift app around the same Python core; ⌃⌥R, ⌃⌥P). A fixed-size always-on-top window with "You" and "Call" level meters, an "Add person" box, pause, and a stop that needs two presses.
+- Capture: the microphone, plus the computer's output (WASAPI loopback on Windows, a Core Audio process tap on macOS 14.2+), written as 60-second FLAC chunks with a per-callback timing log on one shared clock. Chunks upload with a SHA-256 check and wait on disk when offline.
+- Server pipeline: rebuild each track on the shared clock; estimate echo delay and drift; offline WebRTC echo cancellation of the call out of the microphone; two Soniox async jobs (microphone without diarization, call with it), with names and terms as context; drop microphone words the call track has within 300 ms; title from a small model; review page with a 10-second clip per speaker; file as markdown, by hand or after an hour.
+- Needs: an always-on server your devices reach privately, Python 3.12, a Soniox key (about $0.20 per hour of call) and an OpenRouter key; Windows 10/11 or macOS 14.2+.
+
+## Rules the design keeps
+
+1. Record your microphone and the call as two tracks; only the call side needs speaker separation.
+2. Remove the echo before transcribing; with headphones, skip it.
+3. Timestamp every block of audio on one clock, because loopback sends nothing during silence.
+4. Keep every original recording.
+5. Stop takes two presses; Discard is offered only for the first two minutes.
+6. The window never changes size.
+7. Settle names before filing; file anyway after an hour.
+
+## Files
+
+- [Full brief for rebuilding (Markdown)](muesli-brief.md): the problem, the flow, components, decisions, what you need, a simpler one-computer version, and which reference file settles which decision.
+- The recorder apps' code is in `../code/`. The server isn't published.
+- Short silent videos sit beside this file in `video/`.

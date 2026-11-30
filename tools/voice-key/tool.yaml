@@ -55,3 +55,5 @@ llms: demo/llms.txt
 links:
   - label: How it works, step by step, and how my devices talk to one server
     href: demo/how-it-works/
+  - label: "Meeting recorder: muesli"
+    href: ../muesli/

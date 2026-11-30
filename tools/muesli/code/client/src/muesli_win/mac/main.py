@@ -1,0 +1,125 @@
+"""Start muesli on a Mac: run by muesli.app as its child, never by hand.
+The same wiring as muesli_win/__main__.py, with the Mac shell pieces."""
+import fcntl
+import os
+import subprocess
+import sys
+import threading
+
+
+def open_channel_files():
+    """The channel is this process's real stdin/stdout. Anything that prints
+    afterwards goes to stderr (muesli.app writes it to the log), never into the channel."""
+    out = os.fdopen(os.dup(1), "wb", buffering=0)
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
+    return os.fdopen(os.dup(0), "rb"), out
+
+
+def route(ev: dict, *, ui, audio, tray, toaster) -> None:
+    """Called on the reader thread: audio news is stored at once (the capture
+    monitor reads it); everything else runs on the UI thread."""
+    t = ev.get("t")
+    if t == "audio":
+        audio.update(ev)
+    elif t == "ready":
+        pass
+    elif t == "menu":
+        ui.post(tray.clicked, ev.get("id"))
+    elif t == "notification":
+        ui.post(toaster.activated, ev.get("arg") or "")
+    else:
+        ui.post(ui.handle, ev)
+
+
+def main(dry_run: bool = False) -> int:
+    if not os.environ.get("MUESLI_EXE"):
+        print("On a Mac, start muesli by opening muesli.app (client/mac/build.sh builds it).", file=sys.stderr)
+        return 1
+    from .. import __version__, config, log
+    from ..api import Api, device_info
+    from ..app import MuesliApp
+    from ..people import People
+    from ..uploader import Uploader
+    from .capture import AudioState, MacRecorder, list_devices
+    from .channel import Channel
+    from .hotkeys import MacHotkeys
+    from .toasts import MacToaster
+    from .tray import MacTray
+    from .ui import MacUi
+
+    rfile, wfile = open_channel_files()
+    home = config.home()
+    logger = log.setup(home)
+    box: dict = {}
+    ch = Channel(rfile, wfile, on_event=lambda ev: box["route"](ev),
+                 on_eof=lambda: box["eof"](), logger=logger)
+    box["route"] = lambda ev: None
+    box["eof"] = lambda: None
+    try:
+        lock = open(home / "muesli.lock", "w")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            ch.send({"t": "alert", "text": "muesli is already running (look in the menu bar)."})
+            return 0
+
+        cfg_path = home / "config.json"
+        cfg = config.load(cfg_path, logger)
+        sessions = config.data_dir() / "sessions"
+        api = Api(cfg["endpoint"], device_info(__version__), timeout=cfg["request_timeout_s"])
+        people = People(home / "people-cache.json", home / "recents.json")
+        audio = AudioState()
+        tap_cmd = [os.environ["MUESLI_EXE"], "tap"]
+        ui = MacUi(ch, logger, list_devices)
+        uploader = Uploader(sessions, api, logger, dry_run=dry_run, poll_s=cfg["status_poll_s"])
+        toaster = MacToaster(ch, logger)
+        hotkeys = MacHotkeys(ch, logger)
+
+        def confirm(text: str) -> bool:
+            try:
+                return bool(ch.request({"t": "confirm", "text": text}, timeout=600).get("yes"))
+            except Exception as err:
+                logger.error("confirm dialog failed: %s", err)
+                return False
+
+        app = MuesliApp(cfg, logger, sessions_root=sessions,
+                        recorder_factory=lambda d, **kw: MacRecorder(d, audio=audio, tap_cmd=tap_cmd, logger=logger,
+                                                                     **kw),
+                        uploader=uploader, people=people, api=api, notifier=toaster, ui=ui,
+                        save_cfg=lambda c: config.save(cfg_path, c),
+                        open_url=lambda u: subprocess.Popen(["open", u]),
+                        rebind_hotkeys=hotkeys.rebind, dry_run=dry_run, confirm=confirm,
+                        handsfree=audio.is_bluetooth)
+        ui.attach(app)
+        toaster.attach(app)
+        hotkeys.on_error = app.on_hotkey_error
+
+        def open_settings():
+            ui.open_settings(app.set_hotkeys, suspend=hotkeys.suspend, resume=app.resume_hotkeys)
+
+        tray = MacTray(app, ui, uploader, home / "muesli.log", open_settings, ch)
+        app.tray_update = tray.update
+        app.tray_menu = tray.refresh_menu
+        uploader.on_ready, uploader.on_failed, uploader.on_change = app.on_ready, app.on_failed, app.on_upload_change
+
+        box["route"] = lambda ev: route(ev, ui=ui, audio=audio, tray=tray, toaster=toaster)
+        box["eof"] = lambda: ui.post(app.quit)          # muesli.app went away: save any recording, then exit
+        ch.start()
+        ch.send({"t": "hello", "version": __version__, "dry_run": dry_run})
+        hotkeys.start(cfg)
+        tray.start()
+        stop = threading.Event()
+        threading.Thread(target=uploader.run, args=(stop,), daemon=True, name="upload").start()
+        ui.every(200, app.tick)
+        app.startup()
+        logger.info("muesli-mac %s started%s; endpoint=%s", __version__, " (dry run)" if dry_run else "",
+                    cfg["endpoint"])
+        ui.mainloop()                     # returns after app.quit()
+        stop.set()
+        ch.send({"t": "quit"})
+    except Exception as err:
+        logger.exception("muesli-mac failed")
+        ch.send({"t": "alert", "text": f"muesli failed to start: {err}"})
+        return 1
+    return 0
