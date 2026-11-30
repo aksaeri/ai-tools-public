@@ -44,4 +44,4 @@ art: demo/art.webp
 art_title: Sorting braid, night
 links:
   - label: The server half, shared with Voice Key
-    href: ../voice-key/demo/how-it-works/#home-server
+    href: ../voice-key/how-it-works/#home-server
