@@ -23,6 +23,8 @@ where:
     needs:
       - An always-on computer your laptop can reach privately, such as over a VPN or mesh network, with Python 3.12
       - A Soniox API key for transcription (about $0.20 per hour of call) and an OpenRouter key for titles
+    notes:
+      - Starting fresh? You probably don't need a server. The brief ends with a simpler version that records, transcribes and reviews on one computer.
 media:
   - video: demo/video/clip-record.mp4
     poster: demo/video/clip-record.jpg
