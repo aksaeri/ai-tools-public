@@ -14,6 +14,8 @@ import threading
 import time
 from pathlib import Path
 
+WARM_EVERY_S = 240   # how often to re-open the mic (unstarted) while idle
+
 
 def main() -> int:
     if sys.platform != "darwin":
@@ -21,6 +23,8 @@ def main() -> int:
         return 1
     os.environ.setdefault(
         "VOICE_KEY_HOME", str(Path.home() / "Library" / "Application Support" / "voice-key-mac"))
+    from .local import ensure_tool_path
+    path_added = ensure_tool_path()      # Login Items launches lack Homebrew (ffmpeg)
 
     from voice_key_win import config, log
     from voice_key_win.app import VoiceKeyApp
@@ -44,24 +48,53 @@ def main() -> int:
     console.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%H:%M:%S"))
     logger.addHandler(console)
 
-    class MacApp(VoiceKeyApp):
-        def _label(self) -> str:
-            return f"voice-key-mac: {self.device_label}"
+    from .local import LocalEngine
 
     cfg_path = home / "config.json"
     cfg = config.load(cfg_path, logger)
+    cfg.setdefault("local_mode", False)       # On-device (private): see local.py
+    local = LocalEngine(logger)
+    from voice_key_win.recent import RecentStore
+    recent_store = RecentStore(home / "recent.json")
+
+    class MacApp(VoiceKeyApp):
+        def _label(self) -> str:
+            return f"voice-key-mac: {self.device_label}" + (" (on-device)" if cfg.get("local_mode") else "")
+
+        def on_failure(self, flac_bytes, err, duration=0.0):
+            if not cfg.get("local_mode"):
+                return super().on_failure(flac_bytes, err, duration)
+            # On-device mode must never send audio to the server, and the retry
+            # queue drains to the server, so a failed private dictation is kept
+            # here instead, for retrying on-device or deleting by hand.
+            kept = home / "on-device-failed" / f"{time.strftime('%Y-%m-%dT%H-%M-%S')}.flac"
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_bytes(flac_bytes)
+            self.player.play("error")
+            self.notify_fn("Voice Key", self._toast(f"Private dictation failed; the recording is kept on this Mac ({err.message[:60]})"))
+            self.logger.error("on-device FAILED %.1fs: %s; kept %s", duration, err.message, kept)
+            self.update_fn()
+
+    def transcribe_either(*args, **kwargs):
+        # chosen per dictation, so the menu switch applies to the very next one
+        return (local.transcribe if cfg.get("local_mode") else transcribe)(*args, **kwargs)
+
     app = MacApp(
         cfg, logger,
         recorder=Recorder(),
         player=SoundPlayer(cfg["sound_events"], lambda: cfg["sounds"],
-                           backend=macui.sound_backend, serialize=True),
+                           backend=lambda kind, *a: macui.sound_backend(
+                               kind, *a, private=bool(cfg.get("local_mode"))),
+                           serialize=True),
         clipboard_fn=macui.set_clipboard_text,
-        transcribe_fn=transcribe,
+        transcribe_fn=transcribe_either,
         healthz_fn=healthz,
         queue=RetryQueue(home / "queue", cfg["queue_max_attempts"]),
         clipboard_gap_s=cfg["clipboard_gap_seconds"],
+        recent=recent_store,
     )
-    ui = macui.MacUI(app, cfg_path, home / "voice-key.log", lambda: config.save(cfg_path, cfg))
+    ui = macui.MacUI(app, cfg_path, home / "voice-key.log", lambda: config.save(cfg_path, cfg), local=local,
+                     recent_store=recent_store)
     app.notify_fn = ui.notify
     app.update_fn = ui.update
 
@@ -74,6 +107,9 @@ def main() -> int:
     try:
         @quickHotKey(virtualKey=kVK_ANSI_Semicolon, modifierMask=mask(controlKey, shiftKey))
         def on_hotkey() -> None:
+            # logged before anything else runs: if dictation ever stops, this
+            # tells "macOS stopped sending the key" from "the app failed after it"
+            logger.info("hotkey pressed (state %s)", app.state)
             threading.Thread(target=app.on_hotkey, daemon=True, name="hotkey").start()
     except Exception as err:
         # Shown in the menu's status line and as the unhealthy icon, as on
@@ -102,10 +138,34 @@ def main() -> int:
                 logger.error("autostop tick failed: %s", err)
             time.sleep(1)
 
+    def warm():
+        # Keep macOS's audio system ready so a dictation never waits ~2 s for
+        # the mic to open (the cold open comes back after idle time). Opens
+        # the mic without starting it: nothing is recorded.
+        time.sleep(2)
+        first = True
+        while True:
+            try:
+                if app.state == "idle":
+                    took = app.recorder.warm_up()
+                    if took is not None and (first or took > 0.5):
+                        logger.info("audio warm-up took %.1f s%s", took,
+                                    "" if first else " (the audio system had gone cold)")
+                        first = False
+            except Exception as err:
+                logger.error("audio warm-up failed: %s", err)
+            time.sleep(WARM_EVERY_S)
+
     threading.Thread(target=poll, daemon=True, name="health").start()
+    threading.Thread(target=warm, daemon=True, name="audio-warm").start()
     threading.Thread(target=tick, daemon=True, name="autostop").start()
 
-    logger.info("voice-key-mac started; hotkey=ctrl+shift+; endpoint=%s", cfg["endpoint"])
+    if path_added:
+        logger.info("added to PATH for this launch: %s", ":".join(path_added))
+    if cfg.get("local_mode"):
+        ui.start_local(announce=False)
+    logger.info("voice-key-mac started; hotkey=ctrl+shift+; %s",
+                "on-device mode" if cfg.get("local_mode") else f"endpoint={cfg['endpoint']}")
     if sys.stdout.isatty():
         print("Voice Key is in the menu bar. Press Ctrl+Shift+; to dictate. Quit from its menu.")
     from PyObjCTools import AppHelper

@@ -65,3 +65,40 @@ def test_refresh_portaudio_order_and_failure_isolation():
 
     _refresh_portaudio(BadTerminate())  # must not raise, must still init
     assert calls[-1] == "init-after-bad-terminate"
+
+
+class _FakeSD:
+    def __init__(self):
+        self.calls = []
+
+    def InputStream(self, **kw):
+        self.calls.append(("open", kw))
+        sd = self
+
+        class S:
+            def close(self):
+                sd.calls.append(("close",))
+
+            def start(self):
+                sd.calls.append(("start",))
+        return S()
+
+
+def test_warm_up_opens_the_mic_without_starting_it():
+    from voice_key_win.recorder import Recorder
+    sd = _FakeSD()
+    took = Recorder().warm_up(sd)
+    assert isinstance(took, float)
+    assert [c[0] for c in sd.calls] == ["open", "close"], "never started: nothing recorded"
+
+
+def test_warm_up_skips_while_recording_or_while_start_holds_the_lock():
+    from voice_key_win.recorder import Recorder
+    sd = _FakeSD()
+    r = Recorder()
+    r._stream = object()
+    assert r.warm_up(sd) is None
+    r._stream = None
+    with r._lock:
+        assert r.warm_up(sd) is None
+    assert sd.calls == []

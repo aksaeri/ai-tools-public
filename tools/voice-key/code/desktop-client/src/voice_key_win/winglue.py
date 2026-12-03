@@ -48,6 +48,18 @@ def set_dpi_awareness() -> None:
             pass
 
 
+def system_uses_light_theme() -> bool:
+    """The taskbar's theme (SystemUsesLightTheme), which the tray icon follows;
+    apps can use a different one (AppsUseLightTheme)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return bool(winreg.QueryValueEx(k, "SystemUsesLightTheme")[0])
+    except Exception:
+        return False          # Windows 11's default taskbar is dark
+
+
 def apps_use_light_theme() -> bool:
     try:
         import winreg

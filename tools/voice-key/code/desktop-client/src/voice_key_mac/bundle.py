@@ -4,15 +4,18 @@ Why: macOS asks for the microphone on behalf of the *app* that runs the
 code. Started from Terminal, the permission goes to Terminal; started from
 this bundle, macOS asks "Voice Key would like to access the microphone",
 using the reason in Info.plist, and the app can go in Login Items. The
-bundle holds no code of its own beyond a ~40-line C launcher, compiled here
-with `cc`. The launcher cds into the project and starts the venv Python as
-its *child*, then waits for it. macOS checks the microphone permission
-against the responsible process; a launcher that exec'd Python would turn
-that process into the Python binary, which has no microphone reason, so
-the prompt could name Python or not appear at all. A child keeps it on the
-bundle, the way Terminal's child processes are Terminal's. Without a C
-compiler (Xcode Command Line Tools) it falls back to a bash script that
-execs Python, and says so.
+bundle holds no code of its own beyond a small C launcher, compiled here
+with `cc`. The launcher cds into the project and, by default, runs Python
+*inside its own process*: it loads the interpreter's libpython and calls
+Py_BytesMain, with the venv's python as sys.executable so the venv's
+packages are found. The process is then the bundle's own executable, so
+macOS credits everything to Voice Key: the microphone prompt, the menu bar
+item (System Settings > Menu Bar lists "Voice Key", not "python3.12") and
+notifications. If libpython can't be found, it falls back to starting the
+venv Python as its *child*, which keeps the microphone on the bundle (the
+responsible process) but leaves the menu bar item and notifications to
+Python. Without a C compiler (Xcode Command Line Tools) it falls back to a
+bash script that execs Python, and says so.
 
 Standalone on purpose: standard library only (Pillow only for the default
 Voice Key icon), so another desk (muesli) can copy this file and pass its own
@@ -63,7 +66,7 @@ def info_plist(name, bundle_id, executable, version, extra=None, icon=True) -> d
         "NSMicrophoneUsageDescription": MIC_REASON,
     }
     if icon:
-        info["CFBundleIconFile"] = executable   # install.sh makes <executable>.icns
+        info["CFBundleIconFile"] = executable   # <executable>.icns, from build() or install.sh
     info.update(extra or {})
     return info
 
@@ -121,6 +124,62 @@ int main(int argc, char **argv) {
 """
 
 
+EMBED_LAUNCHER_C = r"""/* Launcher for a Python menu bar app: written by bundle.py, compiled by cc.
+   Runs Python inside this process, so macOS sees the app, not Python. */
+#include <dlfcn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+static const char *REPO = @REPO@;
+static const char *PYTHON = @PYTHON@;
+static const char *LIBPYTHON = @LIBPYTHON@;
+static const char *MODULE = @MODULE@;
+
+typedef int (*bytes_main_t)(int, char **);
+
+int main(int argc, char **argv) {
+    if (chdir(REPO) != 0) { perror(REPO); return 1; }
+    /* macOS: sys.executable, hence the venv (pyvenv.cfg beside it). Elsewhere
+       argv[0] does the same job. */
+    setenv("PYTHONEXECUTABLE", PYTHON, 1);
+    /* RTLD_GLOBAL: extension modules look up Python's symbols at load time */
+    void *lib = dlopen(LIBPYTHON, RTLD_NOW | RTLD_GLOBAL);
+    if (!lib) { fprintf(stderr, "%s\n", dlerror()); return 1; }
+    bytes_main_t py_main = (bytes_main_t)dlsym(lib, "Py_BytesMain");
+    if (!py_main) { fprintf(stderr, "%s\n", dlerror()); return 1; }
+    char **args = calloc((size_t)argc + 3, sizeof(char *));
+    if (!args) return 1;
+    args[0] = (char *)PYTHON; args[1] = "-m"; args[2] = (char *)MODULE;
+    for (int i = 1; i < argc; i++) args[i + 2] = argv[i];
+    return py_main(argc + 2, args);
+}
+"""
+
+
+def embed_launcher_c(repo: Path, python: Path, libpython: Path, module: str) -> str:
+    return (EMBED_LAUNCHER_C.replace("@REPO@", c_string(str(repo)))
+            .replace("@PYTHON@", c_string(str(python)))
+            .replace("@LIBPYTHON@", c_string(str(libpython)))
+            .replace("@MODULE@", c_string(module)))
+
+
+def find_libpython() -> Path | None:
+    """The shared libpython of the running interpreter, or None (a static
+    build without one). uv's Pythons ship lib/libpython3.X.dylib beside a
+    statically linked python; LIBDIR may be a path from the build machine."""
+    import sysconfig
+    name = sysconfig.get_config_var("LDLIBRARY") or ""
+    if not name or name.endswith(".a"):
+        name = f"libpython{sys.version_info.major}.{sys.version_info.minor}" + \
+            (".dylib" if sys.platform == "darwin" else ".so")
+    dirs = [Path(sys.base_prefix) / "lib", Path(sysconfig.get_config_var("LIBDIR") or "/nonexistent")]
+    for d in dirs:
+        if (d / name).is_file():
+            return d / name
+    return None
+
+
 def launcher_c(repo: Path, python: Path, module: str) -> str:
     return (LAUNCHER_C.replace("@REPO@", c_string(str(repo)))
             .replace("@PYTHON@", c_string(str(python))).replace("@MODULE@", c_string(module)))
@@ -132,7 +191,8 @@ def _compile(source: str, out: Path, cc: str) -> str | None:
         src = Path(d) / "launcher.c"
         src.write_text(source)
         try:
-            r = subprocess.run([cc, "-O2", "-Wall", "-o", str(out), str(src)],
+            r = subprocess.run([cc, "-O2", "-Wall", "-o", str(out), str(src)]
+                               + ([] if sys.platform == "darwin" else ["-ldl"]),
                                capture_output=True, text=True, timeout=120)
         except (OSError, subprocess.SubprocessError) as err:
             return str(err)
@@ -141,19 +201,21 @@ def _compile(source: str, out: Path, cc: str) -> str | None:
 
 def _voice_key_icon() -> bytes | None:
     try:
-        from voice_key_win.tray import make_icon
+        from voice_key_win.icons import app_icon
     except Exception:
         return None
     buf = io.BytesIO()
-    make_icon("idle", False, 512).save(buf, format="PNG")
+    app_icon(1024).save(buf, format="PNG")
     return buf.getvalue()
 
 
 def build(dest_dir: Path, repo: Path, python: Path, version: str, *, name=NAME,
           bundle_id=BUNDLE_ID, executable=EXECUTABLE, module=MODULE, extra_plist=None,
-          icon_png=DEFAULT_ICON, cc="cc", dry_run=False, say=print) -> Path:
+          icon_png=DEFAULT_ICON, cc="cc", libpython: Path | None = None, dry_run=False,
+          say=print) -> Path:
     """Write <dest_dir>/<name>.app. Replaces an earlier build of the same
-    bundle id; refuses to touch any other app of that name."""
+    bundle id; refuses to touch any other app of that name. With [libpython]
+    the launcher runs Python in its own process; without, as a child."""
     app = Path(dest_dir) / f"{name}.app"
     old = app / "Contents" / "Info.plist"
     if old.exists():
@@ -171,7 +233,8 @@ def build(dest_dir: Path, repo: Path, python: Path, version: str, *, name=NAME,
     contents = app / "Contents"
     steps = [f"write {contents / 'Info.plist'}",
              f"compile {contents / 'MacOS' / executable} with {cc or 'no compiler'}: "
-             f"cd {repo}; run {python} -m {module} as its child"]
+             f"cd {repo}; run {python} -m {module} "
+             + (f"inside the app ({libpython})" if libpython else "as its child")]
     if png is not None:
         steps.append(f"write {contents / 'Resources' / (executable + '.png')}")
     if dry_run:
@@ -186,9 +249,13 @@ def build(dest_dir: Path, repo: Path, python: Path, version: str, *, name=NAME,
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
     exe = contents / "MacOS" / executable
     compiler = shutil.which(cc) if cc else None
-    why = _compile(launcher_c(repo, python, module), exe, compiler) if compiler else "no C compiler found"
+    source = (embed_launcher_c(repo, python, libpython, module) if libpython
+              else launcher_c(repo, python, module))
+    why = _compile(source, exe, compiler) if compiler else "no C compiler found"
     if why is None:
         exe.chmod(0o755)
+        say(f"launcher: Python runs inside the app ({libpython})" if libpython
+            else "launcher: Python runs as the app's child (no shared libpython)")
     else:
         exe.write_text(launcher_script(repo, python, module))
         exe.chmod(0o755)
@@ -198,6 +265,12 @@ def build(dest_dir: Path, repo: Path, python: Path, version: str, *, name=NAME,
     if png is not None:
         (contents / "Resources").mkdir()
         (contents / "Resources" / f"{executable}.png").write_bytes(png)
+        if icon_png is DEFAULT_ICON:
+            try:   # every size macOS wants; install.sh's sips makes only one
+                from voice_key_win.icons import write_icns
+                write_icns(contents / "Resources" / f"{executable}.icns")
+            except Exception:
+                pass
     say(f"built {app}")
     return app
 
@@ -218,7 +291,12 @@ def main(argv=None) -> int:
     repo = Path(__file__).resolve().parents[2]      # src/voice_key_mac/bundle.py -> repo root
     python = Path(sys.executable)
     try:
-        build(Path(a.dest).expanduser(), repo, python, _version(), dry_run=a.dry_run)
+        lib = find_libpython()
+        if lib is None:
+            print("note: no shared libpython found, so Python runs as the app's child; "
+                  "macOS will list the menu bar item as Python", file=sys.stderr)
+        build(Path(a.dest).expanduser(), repo, python, _version(), libpython=lib,
+              dry_run=a.dry_run)
     except BundleError as err:
         print(f"bundle: {err}", file=sys.stderr)
         return 1

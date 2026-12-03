@@ -48,7 +48,7 @@ def test_make_icon_sizes_and_mode():
 def test_status_ok():
     app = FakeApp()
     tray = Tray(app, "cfg.json", "log.txt")
-    assert tray._status() == "server: ok · 0 queued"
+    assert tray._status() == "Ready"
 
 def test_status_unhealthy():
     app = FakeApp()
@@ -60,7 +60,7 @@ def test_status_hotkey_error():
     app = FakeApp()
     app.hotkey_error = "hotkey ctrl+shift+; is taken by another app"
     tray = Tray(app, "cfg.json", "log.txt")
-    assert tray._status() == f"HOTKEY ERROR: {app.hotkey_error}"
+    assert tray._status() == f"Shortcut problem: {app.hotkey_error}"
 
 def test_update_repaints_and_skips_and_rebuilds_menu_only_on_menu_change():
     app = FakeApp()
@@ -126,3 +126,28 @@ def test_write_app_icon_is_a_multi_size_ico(tmp_path):
         assert ico.format == "ICO"
         assert {(16, 16), (32, 32), (256, 256)} <= set(ico.info["sizes"])
     assert not path.with_suffix(".ico.tmp").exists()
+
+
+
+def test_status_line_and_shortcut_are_written_the_shared_way():
+    from voice_key_win.tray import pretty_hotkey, status_line
+    assert status_line(False, 2, None) == "Server unreachable · 2 queued"
+    assert pretty_hotkey("ctrl+shift+;") == "Ctrl+Shift+;"
+    assert pretty_hotkey("ctrl+alt+r") == "Ctrl+Alt+R"
+
+
+def test_tray_icon_follows_the_taskbar_and_is_red_while_recording():
+    from voice_key_win.icons import TRAY_RED, tray_icon
+
+    def inks(img):
+        return {p[:3] for p in img.getdata() if p[3] > 250}
+    assert inks(tray_icon("idle", light_taskbar=False)) == {(255, 255, 255)}
+    assert inks(tray_icon("idle", light_taskbar=True)) == {(59, 59, 59)}
+    assert inks(tray_icon("recording")) == {TRAY_RED}
+    assert tray_icon("idle").size == (64, 64)
+
+
+def test_app_icon_ico_is_the_wave(tmp_path):
+    from voice_key_win.tray import write_app_icon
+    write_app_icon(tmp_path / "vk.ico")
+    assert (tmp_path / "vk.ico").stat().st_size > 1000

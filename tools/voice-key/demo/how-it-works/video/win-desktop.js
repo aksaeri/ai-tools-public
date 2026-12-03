@@ -32,25 +32,37 @@
 //       "taskbar"  the taskbar (rect, top at y 608)
 //
 //   WinDesktop.icon(state) -> SVG string (viewBox 0 0 64 64) of the tray
-//     icon, drawn as voice_key_win/tray.py draws it. state: "ready",
+//     icon, drawn as voice_key_win/icons.py tray_icon draws it (since 4 Dec 2026). state: "ready",
 //     "recording", "sending", "unreachable", "queued".
 //   WinDesktop.states   the setState names, in order.
 
 (function () {
   const W = 1000, H = 680;
-  const COLORS = { ready: "#888888", recording: "#d33a2c", sending: "#e6a817" };
-
-  // ---- tray icon (tray.py make_icon, 64 x 64) ----------------------------
+  // ---- tray icon: the sound wave (voice_key_win/icons.py tray_icon), 64 x 64 ----
+  // Light taskbar here, so idle is #3B3B3B; recording is #FF5A4C (shared with muesli).
+  const INK = "#3B3B3B", RED = "#FF5A4C", BAR = "rgb(238,242,248)";
   function icon(state) {
-    const queued = state === "queued";
-    const c = COLORS[state] || COLORS.ready;
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">` +
-      `<rect x="22" y="8" width="20" height="30" rx="10" fill="${c}"/>` +
-      `<path d="M47.5 36 A15.5 11.5 0 0 1 16.5 36" fill="none" stroke="${c}" stroke-width="5"/>` +
-      `<path d="M32 50 V58 M22 58 H42" stroke="${c}" stroke-width="5" fill="none"/>`;
+    const k = 3.2, W0 = 20, H0 = 18, bw = 2.2, gap = 1.6;      // the 20 x 18 pt glyph, scaled to 64
+    const oy = (64 - H0 * k) / 2;
+    const P = (v) => (v * k).toFixed(2), PY = (v) => (oy + v * k).toFixed(2);
+    const ink = state === "recording" ? RED : INK;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">`;
+    if (state === "sending") {
+      [-1, 0, 1].forEach((i) => {
+        s += `<circle cx="${P(W0 / 2 + i * 5.4)}" cy="${PY(H0 / 2)}" r="${P(2)}" fill="${INK}" opacity="${i === 0 ? 1 : 0.35}"/>`;
+      });
+    } else {
+      const hs = state === "recording" ? [4.2, 9.5, 15, 11, 6] : [5, 10, 16, 10, 5];
+      const x0 = W0 / 2 - (5 * bw + 4 * gap) / 2;
+      hs.forEach((h, i) => {
+        s += `<rect x="${P(x0 + i * (bw + gap))}" y="${PY(H0 / 2 - h / 2)}" width="${P(bw)}" height="${P(h)}" rx="${P(bw / 2)}" fill="${ink}"/>`;
+      });
+    }
     if (state === "unreachable")
-      s += `<path d="M10 54 L54 10" stroke="#fff" stroke-width="7"/><path d="M10 54 L54 10" stroke="#d33a2c" stroke-width="3"/>`;
-    if (queued) s += `<circle cx="52" cy="52" r="8" fill="#d33a2c"/>`;
+      s += `<path d="M${P(3)} ${PY(1.6)} L${P(17)} ${PY(16.4)}" stroke="${BAR}" stroke-width="${P(4.2)}"/>` +
+           `<path d="M${P(3)} ${PY(1.6)} L${P(17)} ${PY(16.4)}" stroke="${INK}" stroke-width="${P(1.6)}"/>`;
+    if (state === "queued")
+      s += `<circle cx="${P(17.6)}" cy="${PY(2.4)}" r="${P(3.4)}" fill="${BAR}"/><circle cx="${P(17.6)}" cy="${PY(2.4)}" r="${P(2.3)}" fill="${INK}"/>`;
     return s + `</svg>`;
   }
 
@@ -158,6 +170,7 @@
 .wd-menu .wd-mi.hov{background:rgba(0,0,0,.05)}
 .wd-menu .wd-mi .wd-ck{position:absolute;left:14px;top:11px;width:22px;height:22px}
 .wd-menu .wd-mi .wd-sub{position:absolute;right:12px;top:12px;width:20px;height:20px;color:#5c5c5c}
+.wd-menu .wd-mi .wd-kbd{position:absolute;right:14px;color:#6b6b6b}
 .wd-menu .wd-sep{height:1px;background:rgba(0,0,0,.09);margin:4px -6px}
 /* taskbar */
 .wd-bar{position:absolute;left:0;top:608px;width:${W}px;height:72px;background:rgba(238,242,248,.86);
@@ -193,14 +206,15 @@
     <path d="M520 -40 C 640 120, 820 160, 1080 120 L 1080 300 C 900 330, 700 260, 600 140 Z" fill="url(#wdw2)"/>
     </g></svg>`;
 
+  // The tray menu as voice_key_win/tray.py builds it (shared order with the Mac app and muesli, 4 Dec 2026)
   const MENU = [
-    ["Ready · 2 queued", "dis"], ["-"], ["Microphone", "sub"], ["Retry 2 queued clips", "hov"],
-    ["Open log"], ["Open config"], ["-"], ["Sounds", "ck"], ["Notifications", "ck"], ["Recording window", "ck"], ["-"], ["Quit"],
+    ["Ready · 2 queued", "dis"], ["-"], ["Start dictation", "kbd:Ctrl+Shift+;"], ["Recent", "sub"],
+    ["Retry 2 queued clips", "hov"], ["-"], ["Microphone", "sub"], ["Settings…"], ["-"], ["Quit Voice Key"],
   ];
 
   function template(o) {
     const menu = MENU.map(([label, k]) => label === "-" ? '<div class="wd-sep"></div>' :
-      `<div class="wd-mi ${k === "dis" ? "dis" : ""} ${k === "hov" ? "hov" : ""}">${k === "ck" ? `<span class="wd-ck">${I.check}</span>` : ""}${label}${k === "sub" ? `<span class="wd-sub">${I.chevR}</span>` : ""}</div>`).join("");
+      `<div class="wd-mi ${k === "dis" ? "dis" : ""} ${k === "hov" ? "hov" : ""}">${k === "ck" ? `<span class="wd-ck">${I.check}</span>` : ""}${label}${k === "sub" ? `<span class="wd-sub">${I.chevR}</span>` : ""}${(k || "").startsWith("kbd:") ? `<span class="wd-kbd">${k.slice(4)}</span>` : ""}</div>`).join("");
     const initial = esc(o.contact.slice(0, 1));
     return `<div class="wd-stage">
   <div class="wd-wall">${WALL}</div>

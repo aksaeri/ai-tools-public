@@ -32,6 +32,8 @@ def main() -> int:
         write_app_icon(home / "voice-key.ico")  # the desktop shortcut's icon
     except Exception as err:
         logger.error("could not write voice-key.ico: %s", err)
+    from .recent import RecentStore
+
     try:
         cfg_path = home / "config.json"
         cfg = config.load(cfg_path, logger)
@@ -45,6 +47,7 @@ def main() -> int:
             healthz_fn=healthz,
             queue=RetryQueue(home / "queue", cfg["queue_max_attempts"]),
             clipboard_gap_s=cfg["clipboard_gap_seconds"],
+            recent=RecentStore(home / "recent.json"),
         )
         overlay = None
         try:
@@ -54,7 +57,12 @@ def main() -> int:
             # no recording window is a lesser app, not a broken one
             logger.exception("recording window unavailable: %s", err)
         tray = Tray(app, cfg_path, home / "voice-key.log",
-                    on_quit=overlay.quit if overlay else None)
+                    on_quit=overlay.quit if overlay else None,
+                    on_settings=overlay.request_settings if overlay else None)
+        if overlay:
+            from .tray import pretty_hotkey
+            overlay.settings_ctx = (cfg, tray._save, home / "voice-key.log", cfg_path,
+                                    pretty_hotkey(cfg["hotkey"]))
         app.notify_fn = tray.notify
         app.update_fn = tray.update
 

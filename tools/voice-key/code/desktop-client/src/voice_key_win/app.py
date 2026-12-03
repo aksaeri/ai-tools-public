@@ -13,7 +13,7 @@ CAP_WARNINGS_S = (15, 10, 5)
 class VoiceKeyApp:
     def __init__(self, cfg, logger, *, recorder, player, clipboard_fn,
                  transcribe_fn, healthz_fn, queue, notify_fn=None,
-                 update_fn=None, clipboard_gap_s=0.3, run_async=True):
+                 update_fn=None, clipboard_gap_s=0.3, run_async=True, recent=None):
         self.cfg = cfg
         self.logger = logger
         self.recorder = recorder
@@ -26,6 +26,7 @@ class VoiceKeyApp:
         self.update_fn = update_fn or (lambda: None)
         self.clipboard_gap_s = clipboard_gap_s
         self.run_async = run_async
+        self.recent = recent          # recent.RecentStore: the menu's Recent list, or None
         self.state = "idle"
         self.healthy = True
         self.hotkey_error = None
@@ -98,6 +99,7 @@ class VoiceKeyApp:
         self.update_fn()
 
     def _start_recording(self):
+        opened_at = time.monotonic()
         try:
             self.device_label = self.recorder.start(self.cfg.get("device_name"))
         except LookupError:
@@ -118,7 +120,10 @@ class VoiceKeyApp:
             return
         self._cap_warned = set()
         self._set_state("recording")
-        self.logger.info("recording started mic=%r", self.device_label)
+        # how long the mic took to open: a slow first open after an install
+        # (macOS re-checking the permission) shows here, not as a lost press
+        self.logger.info("recording started mic=%r (mic opened in %.1f s)", self.device_label,
+                         time.monotonic() - opened_at)
         self.player.play("record_start")
         self._spawn(self._preflight_health)
 
@@ -223,6 +228,11 @@ class VoiceKeyApp:
             duration, result.bytes / 1024, result.stt_s, result.cleanup_s,
             len(result.cleaned), len(result.raw), self.device_label,
         )
+        if self.recent is not None:
+            try:
+                self.recent.add(result.cleaned or result.raw)
+            except Exception as err:
+                self.logger.error("keeping the recent dictation failed: %s", err)
         self.update_fn()
 
     def on_failure(self, flac_bytes: bytes, err: TranscribeError, duration: float = 0.0):

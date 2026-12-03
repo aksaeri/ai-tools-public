@@ -147,3 +147,48 @@ def test_another_app_can_pass_its_own_name_id_module_and_plist_keys(tmp_path):
     assert info["NSAudioCaptureUsageDescription"] == "the other side of a call"
     assert "CFBundleIconFile" not in info and not (app / "Contents" / "Resources").exists()
     assert b"muesli_client" in (app / "Contents" / "MacOS" / "muesli").read_bytes()
+
+
+needs_libpython = pytest.mark.skipif(bundle.find_libpython() is None, reason="needs a shared libpython")
+
+
+@needs_cc
+@needs_libpython
+def test_the_embedding_launcher_runs_the_venv_python_inside_the_app(tmp_path):
+    # Python runs in the launcher's own process, so macOS credits the menu
+    # bar item, notifications and the microphone to Voice Key, not Python.
+    import sys
+    repo = tmp_path / "my projects" / "voice-key-mac"
+    repo.mkdir(parents=True)
+    (repo / "probe.py").write_text(
+        "import os, sys, PIL\n"
+        "print(os.getpid(), os.getcwd(), sys.executable, sys.prefix != sys.base_prefix, sys.argv[1:], sep='|')\n"
+        "raise SystemExit(5)\n")
+    venv_python = Path(sys.prefix) / "bin" / "python"      # this test run's venv
+    app = bundle.build(tmp_path / "A", repo, venv_python, "0.2.0", module="probe",
+                       libpython=bundle.find_libpython(), say=lambda *_: None)
+    exe = app / "Contents" / "MacOS" / "voice-key"
+    proc = subprocess.Popen([str(exe), "--flag"], stdout=subprocess.PIPE, text=True)
+    out, _ = proc.communicate(timeout=30)
+    assert proc.returncode == 5, "Python's exit status is the app's"
+    pid, cwd, executable, in_venv, args = out.strip().split("|")
+    assert int(pid) == proc.pid, "Python must run in the app's own process, not a child"
+    assert cwd == str(repo)
+    assert executable == str(venv_python)
+    assert in_venv == "True", "the venv's packages (PIL here) must be importable"
+    assert args == "['--flag']"
+
+
+def test_the_dry_run_says_whether_python_runs_inside_the_app(tmp_path):
+    said = []
+    bundle.build(tmp_path / "A", tmp_path, tmp_path / "py", "0.2.0", libpython=Path("/x/libpython3.12.dylib"),
+                 dry_run=True, say=said.append)
+    assert any("inside the app (/x/libpython3.12.dylib)" in s for s in said)
+
+
+def test_the_default_icon_comes_as_icns_with_every_size(tmp_path):
+    from PIL import Image
+    app, _, _ = _build(tmp_path)
+    icns = app / "Contents" / "Resources" / "voice-key.icns"
+    sizes = {s[0] * s[2] for s in Image.open(icns).info["sizes"]}
+    assert {32, 64, 256, 512, 1024} <= sizes   # sizes in px; macOS scales for the rest

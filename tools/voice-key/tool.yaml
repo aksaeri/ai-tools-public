@@ -27,7 +27,8 @@ where:
     needs:
       - macOS 13 or later, with Apple's command line tools and uv
     notes:
-      - New. The same app as on Windows, in the menu bar, with the same hotkey. It asks for the microphone once, as Voice Key.
+      - The same app as on Windows, in the menu bar, with the same hotkey and the same menu. It asks for the microphone once, as Voice Key.
+      - "New: a private mode transcribes and tidies up on the Mac itself, so nothing goes to the server. On a MacBook Air (M5) the text is ready in under two seconds. It needs Apple Silicon."
   - label: Browser
     needs:
       - A page served over HTTPS, or from the same computer, so the browser allows the microphone

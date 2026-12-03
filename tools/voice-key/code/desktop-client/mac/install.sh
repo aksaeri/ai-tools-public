@@ -41,6 +41,10 @@ if [ -z "$UV" ]; then
 fi
 
 cd "$REPO"
+if ! command -v ffmpeg >/dev/null && [ ! -x /opt/homebrew/bin/ffmpeg ] && [ ! -x /usr/local/bin/ffmpeg ]; then
+  echo "note: ffmpeg isn't installed. Server dictation works without it; the On-device (private)"
+  echo "      mode needs it. Install it with: brew install ffmpeg"
+fi
 echo "1/4 Python environment (uv sync) in $REPO"
 run "$UV" sync --quiet
 
@@ -56,6 +60,8 @@ echo "3/4 icon"
 PNG="$APP/Contents/Resources/voice-key.png"
 if [ "$DRY" = 1 ]; then
   echo "DRY: sips -s format icns voice-key.png --out voice-key.icns"
+elif [ -f "${PNG%.png}.icns" ]; then
+  echo "  (made with the app)"
 elif [ -f "$PNG" ] && command -v sips >/dev/null; then
   sips -s format icns "$PNG" --out "${PNG%.png}.icns" >/dev/null || echo "  (no icon: sips couldn't convert it; the app works without one)"
 fi

@@ -1,3 +1,4 @@
+import threading
 import time
 
 SAMPLERATE = 16000
@@ -106,8 +107,38 @@ class Recorder:
         self._blocks: list = []
         self._t0 = 0.0
         self.level_dbfs = -120.0  # latest block's loudness, for the window's meter
+        # PortAudio isn't thread-safe: start(), stop() and warm_up() take turns
+        self._lock = threading.Lock()
+
+    def warm_up(self, sd=None) -> float | None:
+        """Open the default input *without starting it*, close it, and return
+        the seconds that took; None if skipped (a recording is open, or
+        start() holds the lock).
+
+        On macOS the first open after the audio system has been idle costs
+        ~2 s (a MacBook Air M5, 30 Nov: open-only 1.88 s, then open+start 0.03 s; the
+        warmth is system-wide). Doing that here, in the background, keeps it
+        off the first dictation. No audio is captured: the stream never starts.
+        """
+        if sd is None:
+            import sounddevice as sd
+        if not self._lock.acquire(blocking=False):
+            return None
+        try:
+            if self._stream is not None:
+                return None
+            t = time.monotonic()
+            stream = sd.InputStream(samplerate=SAMPLERATE, channels=1, dtype="int16")
+            stream.close()
+            return time.monotonic() - t
+        finally:
+            self._lock.release()
 
     def start(self, device_name: str | None) -> str:
+        with self._lock:
+            return self._start(device_name)
+
+    def _start(self, device_name: str | None) -> str:
         import sounddevice as sd
 
         _refresh_portaudio(sd)
@@ -148,9 +179,10 @@ class Recorder:
     def stop(self):
         import numpy as np
 
-        self._stream.stop()
-        self._stream.close()
-        self._stream = None
+        with self._lock:
+            self._stream.stop()
+            self._stream.close()
+            self._stream = None
         if not self._blocks:
             return np.zeros(0, dtype=np.int16)
         return np.concatenate(self._blocks).reshape(-1)

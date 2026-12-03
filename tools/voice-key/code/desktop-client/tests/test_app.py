@@ -445,3 +445,12 @@ def test_default_clipboard_gap_matches_config_default():
     from voice_key_win import config
     default = inspect.signature(VoiceKeyApp).parameters["clipboard_gap_s"].default
     assert default == config.DEFAULTS["clipboard_gap_seconds"] == 0.3
+
+
+def test_a_dictation_is_kept_in_recent(rig, tmp_path):
+    from voice_key_win.recent import RecentStore
+    app = rig[0]
+    store = RecentStore(tmp_path / "recent.json")
+    app.recent = store
+    app.on_result(ok_result())
+    assert store.items()[0]["text"] == "Hello world."

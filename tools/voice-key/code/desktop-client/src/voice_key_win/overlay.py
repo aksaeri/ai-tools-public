@@ -118,6 +118,9 @@ class TkOverlay:
         self.shown = False
         self._last = None
         self._quitting = False
+        self._settings_wanted = False
+        self.settings = None
+        self.settings_ctx = None       # (cfg, save, log_path, config_path, shortcut), set by __main__
         self._build(tk)
 
     def px(self, v: float) -> int:
@@ -167,12 +170,32 @@ class TkOverlay:
         tone = {"normal": p["fg"], "warn": p["warn"], "muted": p["muted"]}[m["tone"]]
         c.itemconfigure(self.text, text=m["text"], fill=tone)
 
+    def request_settings(self) -> None:
+        """Called from the tray's thread: the next tick opens Settings."""
+        self._settings_wanted = True
+
+    def _open_settings(self) -> None:
+        from .settings_win import SettingsWindow
+
+        if self.settings is not None:
+            self.settings.show()
+            return
+        cfg, save, log_path, config_path, shortcut = self.settings_ctx
+        self.settings = SettingsWindow(self.root, cfg, save, log_path, config_path, shortcut,
+                                       self.family, self.pal)
+
     def tick(self) -> None:
         import time
 
         if self._quitting:
             self.root.quit()
             return
+        if self._settings_wanted and self.settings_ctx:
+            self._settings_wanted = False
+            try:
+                self._open_settings()
+            except Exception:
+                self.logger.exception("settings window failed")
         try:
             a = self.app
             want = a.cfg.get("show_window", True)
