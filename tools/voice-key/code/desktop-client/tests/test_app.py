@@ -454,3 +454,21 @@ def test_a_dictation_is_kept_in_recent(rig, tmp_path):
     app.recent = store
     app.on_result(ok_result())
     assert store.items()[0]["text"] == "Hello world."
+
+
+def test_a_stuck_audio_stop_still_transcribes_and_says_so(rig):
+    app, events, clips = rig
+    calls = []
+    app.on_audio_stuck = lambda: calls.append("stuck")
+    app.run_async = False
+    app.on_hotkey()                     # start
+    real_stop = app.recorder.stop
+
+    def stop_and_hang():
+        pcm = real_stop()
+        app.recorder.stuck = True
+        return pcm
+    app.recorder.stop = stop_and_hang
+    app.on_hotkey()                     # stop
+    assert calls == ["stuck"]
+    assert clips and clips[-1] == "Hello world.", "the dictation still lands"

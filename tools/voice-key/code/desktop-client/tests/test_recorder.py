@@ -1,4 +1,7 @@
 # Device names are real ones from the Windows test PC's WASAPI enumeration (2026-09-09).
+import threading
+import time
+
 import pytest
 from voice_key_win.recorder import match_device, default_input_index
 
@@ -102,3 +105,42 @@ def test_warm_up_skips_while_recording_or_while_start_holds_the_lock():
     with r._lock:
         assert r.warm_up(sd) is None
     assert sd.calls == []
+
+
+class _HangingStream:
+    def __init__(self, hang_stop=True):
+        self.hang_stop = hang_stop
+        self.closed = False
+
+    def stop(self):
+        if self.hang_stop:
+            threading.Event().wait()          # CoreAudio's deadlock, 4 Dec 2026
+
+    def close(self):
+        self.closed = True
+
+
+def test_a_stop_that_hangs_gives_back_the_audio_and_marks_the_recorder_stuck(monkeypatch):
+    import numpy as np
+    from voice_key_win import recorder as rec
+    monkeypatch.setattr(rec, "AUDIO_TIMEOUT_S", 0.2)
+    r = rec.Recorder()
+    r._stream = _HangingStream()
+    r._blocks = [np.ones((1600, 1), dtype=np.int16), np.ones((1600, 1), dtype=np.int16)]
+    t = time.monotonic()
+    pcm = r.stop()
+    assert time.monotonic() - t < 1.0, "stop must not wait for the hung device"
+    assert len(pcm) == 3200 and r.stuck
+    with pytest.raises(rec.AudioStuck):
+        r.start(None)
+    assert r.warm_up(_FakeSD()) is None, "no more audio calls once stuck"
+
+
+def test_a_normal_stop_is_not_stuck():
+    import numpy as np
+    from voice_key_win import recorder as rec
+    r = rec.Recorder()
+    s = _HangingStream(hang_stop=False)
+    r._stream = s
+    r._blocks = [np.ones((10, 1), dtype=np.int16)]
+    assert len(r.stop()) == 10 and not r.stuck and s.closed and r._stream is None

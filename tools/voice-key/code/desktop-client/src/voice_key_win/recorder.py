@@ -1,3 +1,4 @@
+import sys
 import threading
 import time
 
@@ -101,6 +102,35 @@ def _refresh_portaudio(sd) -> None:
         pass
 
 
+# How long a stop, a start or a warm-up may take before the audio system is
+# treated as stuck. On a MacBook Air (4 Dec 2026) Pa_StopStream deadlocked
+# inside CoreAudio (AudioDeviceStop waiting on the HAL mutex while PortAudio's
+# startStopCallback, on the IO thread, waited on the AudioUnit's lock): stop()
+# never returned, every later hotkey press queued behind it, and the
+# recording was saved only by attaching a debugger.
+AUDIO_TIMEOUT_S = 4.0
+
+
+class AudioStuck(RuntimeError):
+    """The audio system hung; this process can't safely use it again."""
+
+
+def _bounded(fn, timeout: float) -> bool:
+    """Run fn on a daemon thread; True if it finished within [timeout].
+    A native call that never returns then strands only that thread."""
+    done = threading.Event()
+
+    def run():
+        try:
+            fn()
+        except Exception:
+            pass
+        finally:
+            done.set()
+    threading.Thread(target=run, daemon=True, name="audio-call").start()
+    return done.wait(timeout)
+
+
 class Recorder:
     def __init__(self):
         self._stream = None
@@ -109,6 +139,7 @@ class Recorder:
         self.level_dbfs = -120.0  # latest block's loudness, for the window's meter
         # PortAudio isn't thread-safe: start(), stop() and warm_up() take turns
         self._lock = threading.Lock()
+        self.stuck = False        # set when a PortAudio call hung (see AUDIO_TIMEOUT_S)
 
     def warm_up(self, sd=None) -> float | None:
         """Open the default input *without starting it*, close it, and return
@@ -122,26 +153,48 @@ class Recorder:
         """
         if sd is None:
             import sounddevice as sd
-        if not self._lock.acquire(blocking=False):
+        if self.stuck or not self._lock.acquire(blocking=False):
             return None
         try:
             if self._stream is not None:
                 return None
             t = time.monotonic()
-            stream = sd.InputStream(samplerate=SAMPLERATE, channels=1, dtype="int16")
-            stream.close()
+
+            def open_close():
+                sd.InputStream(samplerate=SAMPLERATE, channels=1, dtype="int16").close()
+            if not _bounded(open_close, AUDIO_TIMEOUT_S):
+                self.stuck = True
+                return None
             return time.monotonic() - t
         finally:
             self._lock.release()
 
     def start(self, device_name: str | None) -> str:
+        if self.stuck:
+            raise AudioStuck("the audio system is stuck; quit and reopen Voice Key")
         with self._lock:
-            return self._start(device_name)
+            box = {}
+
+            def run():
+                try:
+                    box["label"] = self._start(device_name)
+                except BaseException as err:     # noqa: BLE001 - handed back below
+                    box["err"] = err
+            if not _bounded(run, AUDIO_TIMEOUT_S):
+                self.stuck = True
+                raise AudioStuck("the microphone didn't start; quit and reopen Voice Key")
+            if "err" in box:
+                raise box["err"]
+            return box["label"]
 
     def _start(self, device_name: str | None) -> str:
         import sounddevice as sd
 
-        _refresh_portaudio(sd)
+        if sys.platform == "win32":
+            # Windows only (stale WDM-KS endpoints, below). On macOS a full
+            # Pa_Terminate/Pa_Initialize per recording isn't needed, and is
+            # more churn inside CoreAudio than a dictation should cause.
+            _refresh_portaudio(sd)
         devices = _query_devices()
         index = match_device(devices, device_name)  # LookupError → caller handles
         label = device_name if index is not None else "default"
@@ -180,9 +233,15 @@ class Recorder:
         import numpy as np
 
         with self._lock:
-            self._stream.stop()
-            self._stream.close()
-            self._stream = None
-        if not self._blocks:
+            # The audio is taken first, so a stop that hangs can't hold it hostage.
+            stream, self._stream = self._stream, None
+            blocks, self._blocks = self._blocks, []
+
+            def finish():
+                stream.stop()
+                stream.close()
+            if stream is not None and not _bounded(finish, AUDIO_TIMEOUT_S):
+                self.stuck = True       # the stranded stop thread keeps CoreAudio's lock
+        if not blocks:
             return np.zeros(0, dtype=np.int16)
-        return np.concatenate(self._blocks).reshape(-1)
+        return np.concatenate(blocks).reshape(-1)

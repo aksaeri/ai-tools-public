@@ -147,11 +147,21 @@ class VoiceKeyApp:
         # capture before stop(): Recorder.seconds() reads elapsed time off
         # the live stream and returns 0.0 once it's closed
         duration = self.recorder.seconds()
+        self.logger.info("stopping recording (%.1fs)", duration)
+        t = time.monotonic()
         try:
             pcm = self.recorder.stop()
         except Exception as err:
             self._stop_failed(err)
             return
+        if getattr(self.recorder, "stuck", False):
+            # the device hung on stop: the audio is safe (taken before the stop),
+            # but this process can't record again until it restarts
+            self.logger.error("AUDIO STUCK: the audio device hung on stop (%.1fs); the recording is kept "
+                              "and will be transcribed", time.monotonic() - t)
+            self.on_audio_stuck()
+        else:
+            self.logger.info("recording stopped in %.2fs", time.monotonic() - t)
         self.player.play("autostop" if autostop else "record_stop")
         if len(pcm) == 0:
             # zero-length capture (instant double-tap, dead device): nothing
@@ -167,6 +177,11 @@ class VoiceKeyApp:
             self._stop_failed(err)
             return
         self._spawn(self._transcribe, flac_bytes, duration)
+
+    def on_audio_stuck(self):
+        """The audio system hung. Default: say so; the Mac app restarts itself."""
+        self.notify_fn("Voice Key", self._toast("The audio system got stuck. Your dictation is safe; "
+                                                "quit and reopen Voice Key before the next one."))
 
     def _stop_failed(self, err):
         # mirror of _recording_failed: a raised exception here (mid-recording

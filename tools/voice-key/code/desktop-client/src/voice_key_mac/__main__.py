@@ -9,6 +9,7 @@ the terminal.
 """
 import logging
 import os
+import shlex
 import sys
 import threading
 import time
@@ -61,6 +62,9 @@ def main() -> int:
         def _label(self) -> str:
             return f"voice-key-mac: {self.device_label}" + (" (on-device)" if cfg.get("local_mode") else "")
 
+        def on_audio_stuck(self):
+            pass        # relaunch_when_idle() tells him and restarts once the text is pasted
+
         def on_failure(self, flac_bytes, err, duration=0.0):
             if not cfg.get("local_mode"):
                 return super().on_failure(flac_bytes, err, duration)
@@ -74,6 +78,33 @@ def main() -> int:
             self.notify_fn("Voice Key", self._toast(f"Private dictation failed; the recording is kept on this Mac ({err.message[:60]})"))
             self.logger.error("on-device FAILED %.1fs: %s; kept %s", duration, err.message, kept)
             self.update_fn()
+
+    def relaunch_when_idle():
+        # A hung CoreAudio call keeps its lock until the process ends, so after
+        # one the only cure is a fresh process. Wait for the dictation already
+        # captured to be transcribed and pasted, then start a new copy and exit.
+        announced = False
+        while True:
+            time.sleep(1)
+            if not app.recorder.stuck:
+                continue
+            if not announced:
+                logger.error("audio system stuck; Voice Key will restart once idle")
+                macui.notify("Voice Key", "The Mac's audio system got stuck. Your dictation is safe; "
+                             "Voice Key restarts itself in a moment.")
+                announced = True
+            if app.state != "idle":
+                continue
+            from Foundation import NSBundle
+            bundle = str(NSBundle.mainBundle().bundlePath())
+            if not bundle.endswith(".app"):
+                logger.error("not running as Voice Key.app, so not restarting; quit and reopen it")
+                return
+            logger.info("restarting Voice Key to recover the audio system")
+            import subprocess
+            subprocess.Popen(["/bin/sh", "-c", f"sleep 2; /usr/bin/open {shlex.quote(bundle)}"],
+                             start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            os._exit(0)
 
     def transcribe_either(*args, **kwargs):
         # chosen per dictation, so the menu switch applies to the very next one
@@ -156,6 +187,7 @@ def main() -> int:
                 logger.error("audio warm-up failed: %s", err)
             time.sleep(WARM_EVERY_S)
 
+    threading.Thread(target=relaunch_when_idle, daemon=True, name="audio-watch").start()
     threading.Thread(target=poll, daemon=True, name="health").start()
     threading.Thread(target=warm, daemon=True, name="audio-warm").start()
     threading.Thread(target=tick, daemon=True, name="autostop").start()
