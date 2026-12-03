@@ -10,9 +10,9 @@ from .controls import KeyOnce, format_hotkey, move_selection, spec_from_tk
 from .icons import make_icon
 from .layout import BASE_W, drag_origin, popup_origin, scaled_size, widget_origin
 
-LIGHT = dict(bg="#f9f9f9", fg="#1a1a1a", muted="#5f5f5f", acc="#005fb8", track="#e1e1e1", amb="#8a5300",
+LIGHT = dict(bg="#f9f9f9", fg="#1a1a1a", muted="#5f5f5f", acc="#005fb8", meter="#0f7b0f", track="#e1e1e1", amb="#8a5300",
              btn="#fbfbfb", border="#e5e5e5", stop="#c42b1c", stopfg="#ffffff", paus="#2f6fde", sel="#e8e8e8")
-DARK = dict(bg="#2c2c2c", fg="#ffffff", muted="#c5c5c5", acc="#60cdff", track="#474747", amb="#fce100",
+DARK = dict(bg="#2c2c2c", fg="#ffffff", muted="#c5c5c5", acc="#60cdff", meter="#6ccb5f", track="#474747", amb="#fce100",
             btn="#373737", border="#3d3d3d", stop="#ff99a4", stopfg="#1a1a1a", paus="#7fb0ff", sel="#3d3d3d")
 G_PAUSE, G_PLAY, G_STOP, G_CLOSE = "", "", "", ""
 POP_W, ROW_H = 230, 28
@@ -216,7 +216,7 @@ class TkUi:
         for track in ("mic", "call"):
             c = self.meter[track + "_c"]
             for i, rid in enumerate(self.meter[track]):
-                c.itemconfig(rid, fill=p["acc"] if i < m["meters"][track] else p["track"])
+                c.itemconfig(rid, fill=p["meter"] if i < m["meters"][track] else p["track"])
             warn = m["warn_side"] == track
             self.dev_btn[track].config(fg=p["amb"] if warn else p["fg"], font=self.font(12, "bold" if warn else "normal"))
         self.pause_btn.config(text=G_PLAY if m["paused"] else G_PAUSE)
@@ -287,7 +287,7 @@ class TkUi:
                        activeforeground=p["fg"], disabledforeground=p["muted"], relief="flat", borderwidth=1)
         labels = ["Microphone" if track == "mic" else "Call sound comes from"]
         menu.add_command(label=labels[0], state="disabled")
-        for label, value in [("Windows default", None)] + [(n, n) for n in names]:
+        for label, value in [("System default", None)] + [(n, n) for n in names]:
             mark = "\u2713  " if value == current else "      "
             labels.append(mark + label)
             menu.add_command(label=labels[-1], command=lambda v=value: self.app.choose_device(track, v))
@@ -397,11 +397,13 @@ class TkUi:
             self.pop = None
 
     # -- settings ------------------------------------------------------------------------
-    def open_settings(self, on_save, suspend, resume) -> None:
+    def open_settings(self, on_save, suspend, resume, actions=()) -> None:
+        """actions: (label, fn) buttons below the shortcuts: Reset window position, Open log,
+        Open config file (shared design with Voice Key)."""
         p = self.pal
         suspend()
         dlg = tk.Toplevel(self.root, bg=p["bg"], padx=self.px(16), pady=self.px(12))
-        dlg.title("muesli settings")
+        dlg.title("muesli Settings")
         dlg.attributes("-topmost", True)
         dlg.resizable(False, False)
         specs = {"record": self.app.cfg["hotkey_record"], "pause": self.app.cfg["hotkey_pause"]}
@@ -445,8 +447,12 @@ class TkUi:
             if e.widget is dlg and not saved["done"]:
                 resume()
         dlg.bind("<Destroy>", on_destroy)
+        tools = tk.Frame(dlg, bg=p["bg"])
+        tools.grid(row=4, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        for label, fn in actions:
+            tk.Button(tools, text=label, command=fn).pack(side="left", padx=(0, 8))
         bar = tk.Frame(dlg, bg=p["bg"])
-        bar.grid(row=4, column=0, columnspan=2, sticky="e", pady=(12, 0))
+        bar.grid(row=5, column=0, columnspan=2, sticky="e", pady=(12, 0))
         tk.Button(bar, text="Cancel", command=close, width=9).pack(side="right")
         tk.Button(bar, text="Save", command=save, width=9).pack(side="right", padx=(0, 8))
         dlg.update_idletasks()

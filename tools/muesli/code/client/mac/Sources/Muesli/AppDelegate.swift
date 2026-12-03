@@ -130,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings?.close()
         let w = SettingsWindow(record: record, pause: pause)
         w.onSave = { [weak self] r, p in self?.child?.send(["t": "settings_save", "record": r, "pause": p]) }
+        w.onAction = { [weak self] what in self?.child?.send(["t": "settings_action", "what": what]) }
         w.onClosed = { [weak self] saved in
             self?.child?.send(["t": "settings_closed", "saved": saved])
             self?.settings = nil

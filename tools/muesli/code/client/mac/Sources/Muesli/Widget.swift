@@ -1,6 +1,7 @@
 import AppKit
 
 // The recording window: the Windows widget's layout point for point (240 x 116,
+// with the Mac design shared with Voice Key: system red, green meters, 10 pt corners,
 // the same rows, sizes and colours), drawn in AppKit. It floats over every
 // Space, full-screen calls included, and never activates muesli: only the
 // name box takes the keyboard, and only while it's being typed in.
@@ -9,7 +10,7 @@ let BASE_W: CGFloat = 240, BASE_H: CGFloat = 116
 let POP_W: CGFloat = 230, ROW_H: CGFloat = 28
 
 struct Palette {
-    let bg, fg, muted, acc, track, amb, btn, border, stop, stopfg, paus, sel: NSColor
+    let bg, fg, muted, acc, track, amb, btn, border, stop, stopfg, paus, sel, meter: NSColor
 }
 
 extension NSColor {
@@ -23,16 +24,27 @@ extension NSColor {
 
 let LIGHT = Palette(bg: NSColor(hex: "#f9f9f9"), fg: NSColor(hex: "#1a1a1a"), muted: NSColor(hex: "#5f5f5f"),
                     acc: NSColor(hex: "#005fb8"), track: NSColor(hex: "#e1e1e1"), amb: NSColor(hex: "#8a5300"),
-                    btn: NSColor(hex: "#fbfbfb"), border: NSColor(hex: "#e5e5e5"), stop: NSColor(hex: "#c42b1c"),
-                    stopfg: NSColor(hex: "#ffffff"), paus: NSColor(hex: "#2f6fde"), sel: NSColor(hex: "#e8e8e8"))
+                    btn: NSColor(hex: "#fbfbfb"), border: NSColor(hex: "#e5e5e5"), stop: NSColor(hex: "#FF3B30"),
+                    stopfg: NSColor(hex: "#ffffff"), paus: NSColor(hex: "#2f6fde"), sel: NSColor(hex: "#e8e8e8"),
+                    meter: NSColor(hex: "#34C759"))
 let DARK = Palette(bg: NSColor(hex: "#2c2c2c"), fg: NSColor(hex: "#ffffff"), muted: NSColor(hex: "#c5c5c5"),
                    acc: NSColor(hex: "#60cdff"), track: NSColor(hex: "#474747"), amb: NSColor(hex: "#fce100"),
-                   btn: NSColor(hex: "#373737"), border: NSColor(hex: "#3d3d3d"), stop: NSColor(hex: "#ff99a4"),
-                   stopfg: NSColor(hex: "#1a1a1a"), paus: NSColor(hex: "#7fb0ff"), sel: NSColor(hex: "#3d3d3d"))
+                   btn: NSColor(hex: "#373737"), border: NSColor(hex: "#3d3d3d"), stop: NSColor(hex: "#FF453A"),
+                   stopfg: NSColor(hex: "#ffffff"), paus: NSColor(hex: "#7fb0ff"), sel: NSColor(hex: "#3d3d3d"),
+                   meter: NSColor(hex: "#30D158"))
+
+func isDark() -> Bool {
+    NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+}
 
 func currentPalette() -> Palette {
-    NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? DARK : LIGHT
+    isDark() ? DARK : LIGHT
 }
+
+/// A recording kept on the Mac (local mode): the window's background and border only, no
+/// label. The same pair as Voice Key's on-device mode, so the colour means "private" in both.
+let PRIVATE_LIGHT = (bg: NSColor(hex: "#D9CCF5"), border: NSColor(hex: "#9F86D9"))
+let PRIVATE_DARK = (bg: NSColor(hex: "#3D2E6B"), border: NSColor(hex: "#7A63C4"))
 
 func font(_ size: CGFloat, bold: Bool = false) -> NSFont {
     NSFont.systemFont(ofSize: size, weight: bold ? .semibold : .regular)
@@ -144,7 +156,7 @@ final class RootView: FlippedView {
     private var moved = false
 
     override func draw(_ dirtyRect: NSRect) {
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
         bg.setFill()
         path.fill()
         border.setStroke()
@@ -244,6 +256,7 @@ final class Widget: NSObject, NSTextFieldDelegate {
             meter[track] = MeterView(frame: NSRect(x: x0 + 50, y: 38, width: 33, height: 10))
         }
         timer.alignRight = true
+        timer.textFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
         close.symbol = "xmark"
         close.onClick = { [weak self] in
             self?.hide()
@@ -303,7 +316,7 @@ final class Widget: NSObject, NSTextFieldDelegate {
         chips.color = pal.fg
         for t in ["mic", "call"] {
             devLabel[t]?.color = pal.fg
-            meter[t]?.on = pal.acc
+            meter[t]?.on = pal.meter
             meter[t]?.off = pal.track
             meter[t]?.needsDisplay = true
         }
@@ -389,6 +402,14 @@ final class Widget: NSObject, NSTextFieldDelegate {
             placeControls(idle: isIdle)
         }
         let paused = m["paused"] as? Bool ?? false
+        let priv = m["private"] as? Bool ?? false
+        let tint = isDark() ? PRIVATE_DARK : PRIVATE_LIGHT
+        let bg = priv ? tint.bg : pal.bg, border = priv ? tint.border : pal.border
+        if root.bg != bg || root.border != border {
+            root.bg = bg
+            root.border = border
+            root.needsDisplay = true
+        }
         status.text = m["status"] as? String ?? ""
         dot.color = paused ? pal.paus : pal.stop
         timer.text = m["elapsed"] as? String ?? ""
@@ -443,7 +464,7 @@ final class Widget: NSObject, NSTextFieldDelegate {
         header.isEnabled = false
         menu.addItem(header)
         let current = m["current"] as? String
-        var choices: [(String, String?)] = [(m["default_label"] as? String ?? "Mac default", nil)]
+        var choices: [(String, String?)] = [(m["default_label"] as? String ?? "System default", nil)]
         for n in m["names"] as? [String] ?? [] { choices.append((n, n)) }
         for (label, value) in choices {
             let item = NSMenuItem(title: label, action: #selector(MenuTarget.picked(_:)), keyEquivalent: "")

@@ -8,6 +8,15 @@ from .icons import make_icon
 from . import winglue
 
 MENU_KEYS = ("state", "widget_visible", "calls", "hotkey_error", "header")
+MONOCHROME = ("idle", "pending")
+
+
+def tray_color(state: str, light_taskbar: bool) -> str | None:
+    """Idle and pending follow the taskbar (shared design with Voice Key): white on a dark taskbar,
+    near-black on a light one. Other states keep their colour (recording #FF5A4C in both apps)."""
+    if state in MONOCHROME:
+        return "#3B3B3B" if light_taskbar else "#FFFFFF"
+    return None
 
 
 def menu_calls(sessions: list[dict]) -> dict:
@@ -37,6 +46,11 @@ class Tray:
         self._last = None
         self._last_at = float("-inf")
         self._force_menu = False
+        self._mic_names: list[str] = []
+        self._mics_at = float("-inf")
+
+    def _icon_image(self, state: str):
+        return make_icon(state, self.px, tray_color(state, winglue.taskbar_is_light()))
 
     def _do(self, fn, *args):
         return lambda icon, item: self.ui.post(fn, *args)
@@ -56,40 +70,87 @@ class Tray:
         if r:
             self.app.file_as_is(r["id"])
 
+    MIC_CACHE_S = 60.0
+
+    def _mics(self) -> list[str]:
+        """Microphone names for the menu. While recording, from the open PortAudio; when idle, a
+        fresh list at most once a minute (a PortAudio init per menu rebuild would be wasteful)."""
+        a = self.app
+        if a.recorder is not None:
+            return a.recorder.device_names("mic")
+        if time.monotonic() - self._mics_at > self.MIC_CACHE_S:
+            try:
+                from .capture import list_devices
+                self._mic_names = list_devices("mic")
+            except Exception as err:
+                a.logger.warning("microphone list unavailable: %s", err)
+            self._mics_at = time.monotonic()
+        return self._mic_names
+
+    def _pystray_items(self, items: list[dict]):
+        import pystray
+        out = []
+        for it in items:
+            if it.get("sep"):
+                out.append(pystray.Menu.SEPARATOR)
+                continue
+            iid = it["id"]
+            sub = it.get("submenu")
+            out.append(pystray.MenuItem(
+                it["label"],
+                pystray.Menu(*self._pystray_items(sub)) if sub else (self._do(self.clicked, iid) if it.get("enabled", True)
+                                                                      else None),
+                enabled=it.get("enabled", True),
+                checked=(lambda i, c=bool(it["checked"]): c) if "checked" in it else None,
+                radio="checked" in it and iid.startswith("mic:")))
+        return out
+
+    def _items(self):
+        """Built each time the menu is shown or updated: the shared list (menu.py), plus the
+        left-click action, which pystray runs even when hidden: showing the window, never Record
+        (Record as the default started calls by mistake)."""
+        import pystray
+        from .menu import menu_items
+        items = self._pystray_items(menu_items(self.app, self._calls(), self._mics()))
+        items.insert(0, pystray.MenuItem("Show window", self._do(self.app.show_widget), default=True, visible=False))
+        return items
+
     def _menu(self):
         import pystray
+        return pystray.Menu(self._items)
+
+    def clicked(self, item: str) -> None:
+        """A menu item, on the UI thread (the same ids as the Mac's menu)."""
         a = self.app
-        has_review = lambda i: self._calls()["review"] is not None
-        return pystray.Menu(
-            pystray.MenuItem(lambda i: a.menu_status(), None, enabled=False),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Record", self._do(a.start), visible=lambda i: a.state == "idle"),
-            pystray.MenuItem(lambda i: "Resume" if a.state == "paused" else "Pause", self._do(a.toggle_pause),
-                             visible=lambda i: a.state != "idle"),
-            pystray.MenuItem("Stop and save", self._do(a.stop, "user"), visible=lambda i: a.state != "idle"),
-            pystray.MenuItem("Discard recording…", self._do(a.discard_from_tray), visible=lambda i: a.state != "idle"),
-            # the left-click action (pystray runs the default item even when it is hidden): showing
-            # the window never records; Record as the default started calls by mistake
-            pystray.MenuItem("Show window", self._do(a.show_widget), visible=lambda i: not a.widget_visible,
-                             default=True),
-            pystray.MenuItem(lambda i: f"Review: {(self._calls()['review'] or {}).get('title') or 'untitled call'}",
-                             self._do(self._review), visible=has_review),
-            pystray.MenuItem("File as is", self._do(self._file), visible=has_review),
-            pystray.MenuItem("Last call: transcription failed", None, enabled=False,
-                             visible=lambda i: self._calls()["failed"]),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Reset window position", self._do(a.reset_widget_pos)),
-            pystray.MenuItem("Settings…", self._do(self.open_settings)),
-            pystray.MenuItem("Open log", self._do(os.startfile, str(self.log_path))),
-            pystray.MenuItem("Quit", self._do(a.quit)),
-        )
+        if item == "record":
+            a.start()
+        elif item == "pause":
+            a.toggle_pause()
+        elif item == "stop":
+            a.stop("user")
+        elif item == "discard":
+            a.discard_from_tray()
+        elif item == "show":
+            a.show_widget()
+        elif item == "review":
+            self._review()
+        elif item == "file":
+            self._file()
+        elif item.startswith("mic:"):
+            a.choose_device("mic", item[4:] or None)
+            self._force_menu = True
+            self.update()
+        elif item == "settings":
+            self.open_settings()
+        elif item == "quit":
+            a.quit()
 
     def start(self) -> None:
         """Run pystray's own loop on a daemon thread; tkinter keeps the main thread."""
         import threading
 
         import pystray
-        self.icon = pystray.Icon("muesli", icon=make_icon("idle", self.px), title="muesli", menu=self._menu())
+        self.icon = pystray.Icon("muesli", icon=self._icon_image("idle"), title="muesli", menu=self._menu())
 
         def setup(icon):
             icon.visible = True       # a custom setup must show the icon itself
@@ -112,7 +173,7 @@ class Tray:
         try:
             snap, before = self._snapshot(), self._shown or {}
             if snap["icon"] != before.get("icon"):
-                self.icon.icon = make_icon(snap["icon"], self.px)
+                self.icon.icon = self._icon_image(snap["icon"])
             if snap["tooltip"] != before.get("tooltip"):
                 self.icon.title = f"muesli: {snap['tooltip']}"[:127]
             if self._force_menu or menu_changed(self._shown, snap):

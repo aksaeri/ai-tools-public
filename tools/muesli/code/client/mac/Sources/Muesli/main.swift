@@ -7,7 +7,9 @@ import AppKit
 
 signal(SIGPIPE, SIG_IGN)     // a write to a closed pipe is an error to handle, not a crash
 
-if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == "tap" {
+if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == "transcribe" {
+    TranscribeMain.run(args: Array(CommandLine.arguments.dropFirst(2)))
+} else if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == "tap" {
     if #available(macOS 14.2, *) {
         TapMain.run()
     } else {

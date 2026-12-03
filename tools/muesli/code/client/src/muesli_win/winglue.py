@@ -54,6 +54,17 @@ def work_area() -> tuple[int, int, int, int]:
     return r.left, r.top, r.right, r.bottom
 
 
+def taskbar_is_light() -> bool:
+    """SystemUsesLightTheme: the taskbar's theme (the apps' theme is separate)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return bool(winreg.QueryValueEx(k, "SystemUsesLightTheme")[0])
+    except Exception:
+        return False
+
+
 def apps_use_light_theme() -> bool:
     try:
         import winreg

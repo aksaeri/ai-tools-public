@@ -2,9 +2,11 @@
 The same wiring as muesli_win/__main__.py, with the Mac shell pieces."""
 import fcntl
 import os
+import signal
 import subprocess
 import sys
 import threading
+from pathlib import Path
 
 
 def open_channel_files():
@@ -26,10 +28,21 @@ def route(ev: dict, *, ui, audio, tray, toaster) -> None:
         pass
     elif t == "menu":
         ui.post(tray.clicked, ev.get("id"))
+    elif t == "settings_action":
+        ui.post(tray.settings_action, ev.get("what") or "")
     elif t == "notification":
         ui.post(toaster.activated, ev.get("arg") or "")
     else:
         ui.post(ui.handle, ev)
+
+
+def local_mode_available() -> bool:
+    """On-device transcription needs the server package (installed on macOS only)."""
+    try:
+        import muesli_server  # noqa: F401
+        return True
+    except ImportError:
+        return False
 
 
 def main(dry_run: bool = False) -> int:
@@ -49,6 +62,9 @@ def main(dry_run: bool = False) -> int:
     from .ui import MacUi
 
     rfile, wfile = open_channel_files()
+    procs: list = []
+    # muesli.app's last resort is SIGTERM: turn it into an exit, so the finally below still runs
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
     home = config.home()
     logger = log.setup(home)
     box: dict = {}
@@ -68,11 +84,26 @@ def main(dry_run: bool = False) -> int:
         cfg = config.load(cfg_path, logger)
         sessions = config.data_dir() / "sessions"
         api = Api(cfg["endpoint"], device_info(__version__), timeout=cfg["request_timeout_s"])
+        local_api, local_proc = None, None
+        vault = Path(cfg.get("vault_dir") or Path.home() / "Obsidian" / "Vault")
+        if local_mode_available() and not (vault / "Meetings").is_dir():
+            logger.warning("local mode off: no Meetings folder in the vault %s (set vault_dir in config.json)", vault)
+        elif local_mode_available():
+            from . import localserver
+            import secrets
+            token = secrets.token_hex(32)          # per launch: only this client can use its API
+            local_proc = localserver.start(home=home, vault_dir=vault, exe=os.environ["MUESLI_EXE"],
+                                           port=localserver.port_of(cfg["local_endpoint"]), token=token)
+            procs.append(local_proc)
+            local_api = localserver.GuardedApi(
+                Api(cfg["local_endpoint"], device_info(__version__), timeout=cfg["request_timeout_s"], token=token),
+                local_proc)
+            logger.info("local server starting for recordings kept on this Mac (vault %s)", vault)
         people = People(home / "people-cache.json", home / "recents.json")
         audio = AudioState()
         tap_cmd = [os.environ["MUESLI_EXE"], "tap"]
         ui = MacUi(ch, logger, list_devices)
-        uploader = Uploader(sessions, api, logger, dry_run=dry_run, poll_s=cfg["status_poll_s"])
+        uploader = Uploader(sessions, api, logger, dry_run=dry_run, poll_s=cfg["status_poll_s"], local_api=local_api)
         toaster = MacToaster(ch, logger)
         hotkeys = MacHotkeys(ch, logger)
 
@@ -91,6 +122,14 @@ def main(dry_run: bool = False) -> int:
                         open_url=lambda u: subprocess.Popen(["open", u]),
                         rebind_hotkeys=hotkeys.rebind, dry_run=dry_run, confirm=confirm,
                         handsfree=audio.is_bluetooth)
+        app.local_api = local_api
+        if local_api is not None:
+            def check_local():          # offer the menu item only once our own server answers
+                ok = localserver.wait_healthy(local_api, local_proc, token=token)
+                logger.info("local server %s", "ready" if ok else "didn't start; local mode off (see local-server.log)")
+                if ok:
+                    ui.post(lambda: (setattr(app, "local_available", True), tray.update()))
+            threading.Thread(target=check_local, daemon=True, name="local-check").start()
         ui.attach(app)
         toaster.attach(app)
         hotkeys.on_error = app.on_hotkey_error
@@ -98,7 +137,7 @@ def main(dry_run: bool = False) -> int:
         def open_settings():
             ui.open_settings(app.set_hotkeys, suspend=hotkeys.suspend, resume=app.resume_hotkeys)
 
-        tray = MacTray(app, ui, uploader, home / "muesli.log", open_settings, ch)
+        tray = MacTray(app, ui, uploader, home / "muesli.log", open_settings, ch, mics=audio.input_names)
         app.tray_update = tray.update
         app.tray_menu = tray.refresh_menu
         uploader.on_ready, uploader.on_failed, uploader.on_change = app.on_ready, app.on_failed, app.on_upload_change
@@ -122,4 +161,10 @@ def main(dry_run: bool = False) -> int:
         logger.exception("muesli-mac failed")
         ch.send({"t": "alert", "text": f"muesli failed to start: {err}"})
         return 1
+    finally:
+        for p in procs:                   # the local server never outlives the app
+            try:
+                p.terminate()
+            except Exception:
+                pass
     return 0

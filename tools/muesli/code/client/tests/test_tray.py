@@ -38,6 +38,8 @@ class FakeApp:
 
     def __init__(self):
         self.state, self.widget_visible, self.hotkey_error, self.secs = "recording", True, None, 0
+        self.cfg = {"hotkey_record": "ctrl+alt+r", "hotkey_pause": "ctrl+alt+p", "mic_name": None}
+        self.recorder, self.local_available, self.local_next = None, False, False
 
     def tray_icon_state(self):
         return "rec"
@@ -103,18 +105,24 @@ def test_failure_line_only_when_the_newest_call_failed():
     assert menu_calls([]) == {"review": None, "failed": False}
 
 
-def _menu_for(monkeypatch, tmp_path, state, widget_visible):
+def _menu_for(monkeypatch, tmp_path, state, widget_visible, mics=("Headset", "OBSBOT")):
     monkeypatch.setenv("PYSTRAY_BACKEND", "dummy")
-    monkeypatch.setattr(tray_mod.os, "startfile", lambda p: None, raising=False)
     monkeypatch.setattr(tray_mod.winglue, "small_icon_px", lambda: 24)
+    import muesli_win.capture as capture
+    monkeypatch.setattr(capture, "list_devices", lambda track: list(mics), raising=False)
     calls = []
     app = FakeApp()
     app.state, app.widget_visible = state, widget_visible
-    for name in ("start", "toggle_pause", "stop", "show_widget", "discard_from_tray", "reset_widget_pos", "quit"):
+    for name in ("start", "toggle_pause", "stop", "show_widget", "discard_from_tray", "quit"):
         setattr(app, name, lambda *a, n=name: calls.append(n))
+    app.choose_device = lambda track, name: calls.append(("mic", name))
     ui = type("Ui", (), {"post": staticmethod(lambda fn, *a: fn(*a))})()
-    t = Tray(app, ui, FakeUploader(), tmp_path / "muesli.log", lambda: None)
+    t = Tray(app, ui, FakeUploader(), tmp_path / "muesli.log", lambda: calls.append("settings"))
     return t._menu(), calls
+
+
+def _visible(menu):
+    return [i for i in menu.items if i.visible]
 
 
 def test_left_click_shows_the_window_and_never_starts_a_recording(monkeypatch, tmp_path):
@@ -124,11 +132,32 @@ def test_left_click_shows_the_window_and_never_starts_a_recording(monkeypatch, t
     assert calls == ["show_widget"]
 
 
-def test_menu_offers_discard_while_recording_and_reset_position_always(monkeypatch, tmp_path):
+def test_menu_follows_the_shared_order(monkeypatch, tmp_path):
+    menu, calls = _menu_for(monkeypatch, tmp_path, "idle", True)
+    texts = [i.text for i in _visible(menu)]
+    assert texts == ["Recording", "- - - -", "Record Ctrl+Alt+R", "Microphone", "- - - -", "Settings…", "- - - -",
+                     "Quit muesli"]
     menu, _ = _menu_for(monkeypatch, tmp_path, "recording", True)
-    texts = [i.text for i in menu.items if i.visible]
-    assert "Discard recording…" in texts and "Reset window position" in texts
-    assert "Show window" not in texts
-    menu, _ = _menu_for(monkeypatch, tmp_path, "idle", False)
-    texts = [i.text for i in menu.items if i.visible]
-    assert "Discard recording…" not in texts and "Show window" in texts and "Record" in texts
+    texts = [i.text for i in _visible(menu)]
+    assert texts[2:5] == ["Pause Ctrl+Alt+P", "Stop and save", "Discard recording…"]
+    assert "Reset window position" not in texts and "Open log" not in texts      # both in Settings now
+
+
+def test_microphone_submenu_and_settings(monkeypatch, tmp_path):
+    menu, calls = _menu_for(monkeypatch, tmp_path, "idle", True)
+    mic = next(i for i in _visible(menu) if i.text == "Microphone")
+    subs = list(mic.submenu.items)
+    assert [i.text for i in subs] == ["System default", "Headset", "OBSBOT"]
+    assert [i.checked for i in subs] == [True, False, False]
+    subs[1](None)
+    next(i for i in _visible(menu) if i.text == "Settings…")(None)
+    assert calls == [("mic", "Headset"), "settings"]
+
+
+def test_idle_icon_follows_the_taskbar_and_recording_stays_red():
+    from muesli_win.tray import tray_color
+    assert tray_color("idle", light_taskbar=False) == "#FFFFFF"
+    assert tray_color("pending", light_taskbar=True) == "#3B3B3B"
+    assert tray_color("rec", light_taskbar=True) is None        # COLORS["rec"], #ff5a4c, agreed with Voice Key
+    from muesli_win.icons import COLORS
+    assert COLORS["rec"].lower() == "#ff5a4c"

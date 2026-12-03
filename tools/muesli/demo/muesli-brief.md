@@ -17,6 +17,7 @@ A meeting bot (a service that joins the call as an extra participant) can't join
 5. A notification says "Saved, 25 min. Transcribing now." A few minutes later a second one says "Ready to check", with Review and File as is buttons.
 6. Review opens the review page in a browser. Each speaker has a 10-second clip and a name picker, and the meeting has a suggested title. File as is, or leaving the page for an hour, files the note anyway.
 7. The note lands in a notes folder as markdown with simple frontmatter: title, date, time, duration, and the transcript as `**Name** [m:ss]: text`. The audio stays on the server.
+8. **On a Mac, a confidential call can stay on the laptop.** Before recording, tick "Private next recording (on this Mac)" in the menu. The window turns violet, with no label, so you can see at a glance that the call is private. After you stop, the Mac transcribes it and labels the speakers itself, about 17 seconds for a 45-minute call on an M5, and serves the review page from 127.0.0.1. The audio never leaves the Mac, and nothing goes to the home server or any cloud service; the only network use is a one-time download of the models. The note goes to the notes folder marked `source: muesli_local`, so the tool that enriches notes with a cloud model leaves it alone.
 
 ## Components
 
@@ -59,10 +60,10 @@ A meeting bot (a service that joins the call as an extra participant) can't join
 
 ## A simpler version, on one computer
 
-If you're building your own, you probably don't need a separate server. A version that does everything on your laptop:
+If you're building your own, you probably don't need a separate server. My Mac's private mode is this version in practice: the server's own pipeline runs on the laptop, and only the transcription engine changes. A version that does everything on your laptop:
 
 1. **Record two tracks**, as above. This is the part worth copying exactly.
-2. **Transcribe on the laptop**: Whisper (whisper.cpp, WhisperKit or an MLX build on a Mac) for the microphone, and WhisperX with pyannote for the call track, which needs speaker separation. A GPU, or a recent Mac, keeps this practical for an hour-long call. Or send the two tracks to a cloud service such as Soniox if you're happy for audio to leave the machine. I haven't measured how well the local tools separate speakers on calls; my own tests used Soniox only.
+2. **Transcribe on the laptop.** On a Mac I use NVIDIA's Parakeet TDT 0.6B v2 for the words and FluidAudio's offline diarization (pyannote community-1, converted for Apple's Neural Engine) for who spoke, both through the FluidAudio Swift package. In my benchmark they matched Soniox on accuracy, and its speaker labels agreed with Soniox's about as well as the reference pyannote does. Elsewhere, Whisper (whisper.cpp) for the microphone and WhisperX with pyannote for the call track; a GPU keeps that practical for an hour-long call. Or send the two tracks to a cloud service such as Soniox if you're happy for audio to leave the machine. Speaker labels on real calls, as opposed to recordings played through speakers, are still untested.
 3. **With headphones, skip echo removal.** With speakers, keep it, or at least drop microphone words the call track already has.
 4. **Serve the review page on localhost** from the same program, then write the markdown note into your notes folder.
 
@@ -76,4 +77,7 @@ The recorder apps are published as the reference implementation: [muesli on GitH
 - `client/src/muesli_win/capture.py` and `devices.py`: Windows capture, following the default devices, and reopening with retries.
 - `client/src/muesli_win/mac/`: the Mac side of the Python core. It talks to the Swift app over JSON lines on stdin/stdout.
 - `client/mac/Sources/Muesli/Tap.swift`: the Core Audio process tap and the private aggregate device behind it.
-- `client/mac/Sources/Muesli/Widget.swift`: the window, drawn natively to the same layout as the Windows one.
+- `client/mac/Sources/Muesli/Widget.swift`: the window, drawn natively to the same layout as the Windows one, and the private colour.
+- `client/mac/Sources/Muesli/Transcribe.swift`: `muesli transcribe <audio> [--diarize]`, the on-device engine for private recordings. It prints each word with its start, end and speaker, in the same shape the server reads from Soniox.
+- `client/src/muesli_win/mac/localserver.py` and `uploader.py`: the Mac's own server on 127.0.0.1, which uses no API keys and answers only the client that started it (a per-launch secret it proves it holds), and the rule that a private session only ever uploads there, waiting on disk if it isn't running.
+- `client/src/muesli_win/menu.py`: the menu, one list for both platforms, in the order shared with my dictation tool.

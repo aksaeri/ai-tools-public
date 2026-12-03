@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 import threading
 
@@ -85,7 +86,10 @@ def main(argv=None) -> int:
         def open_settings():
             ui.open_settings(app.set_hotkeys,
                              suspend=lambda: hk["listener"] and hk["listener"].stop(),
-                             resume=app.resume_hotkeys)
+                             resume=app.resume_hotkeys,
+                             actions=(("Reset window position", app.reset_widget_pos),
+                                      ("Open log", lambda: os.startfile(str(home / "muesli.log"))),
+                                      ("Open config file", lambda: os.startfile(str(cfg_path)))))
 
         tray = Tray(app, ui, uploader, home / "muesli.log", open_settings)
         toaster.fallback = tray.notify

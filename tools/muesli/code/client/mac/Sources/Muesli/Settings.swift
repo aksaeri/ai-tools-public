@@ -63,6 +63,7 @@ final class ShortcutBox: NSView {
 final class SettingsWindow: NSObject, NSWindowDelegate {
     var onSave: ((String, String) -> Void)?
     var onClosed: ((Bool) -> Void)?
+    var onAction: ((String) -> Void)?       // "reset_pos", "log", "config"
     private let window: NSWindow
     private let record: ShortcutBox
     private let pause: ShortcutBox
@@ -72,10 +73,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     init(record r: String, pause p: String) {
         record = ShortcutBox(spec: r)
         pause = ShortcutBox(spec: p)
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 190), styleMask: [.titled, .closable],
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 230), styleMask: [.titled, .closable],
                           backing: .buffered, defer: false)
         super.init()
-        window.title = "muesli settings"
+        window.title = "muesli Settings"
         window.isReleasedWhenClosed = false
         window.level = .floating
         window.delegate = self
@@ -98,9 +99,15 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         grid.rowSpacing = 8
         grid.columnSpacing = 12
         grid.column(at: 1).width = 150
+        let tools = NSStackView(views: [
+            NSButton(title: "Reset window position", target: self, action: #selector(resetClicked)),
+            NSButton(title: "Open log", target: self, action: #selector(logClicked)),
+            NSButton(title: "Open config file", target: self, action: #selector(configClicked)),
+        ])
+        tools.spacing = 8
         let buttons = NSStackView(views: [cancel, save])
         buttons.spacing = 8
-        let stack = NSStackView(views: [hint, grid, error, buttons])
+        let stack = NSStackView(views: [hint, grid, error, tools, buttons])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
@@ -126,6 +133,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         window.center()
         window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()   // macOS 14+ may decline to activate a menu bar app; show it anyway
         window.makeFirstResponder(nil)
     }
 
@@ -142,6 +150,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         finish(saved: true)
         window.close()
     }
+
+    @objc private func resetClicked() { onAction?("reset_pos") }
+    @objc private func logClicked() { onAction?("log") }
+    @objc private func configClicked() { onAction?("config") }
 
     @objc private func saveClicked() {
         onSave?(record.spec, pause.spec)

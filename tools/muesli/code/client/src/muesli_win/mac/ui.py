@@ -10,7 +10,7 @@ import itertools
 import queue
 import time
 
-DEVICE_HEADERS = {"mic": ("Microphone", "Mac default"), "call": ("Call sound comes from", "All sound on this Mac")}
+DEVICE_HEADERS = {"mic": ("Microphone", "System default"), "call": ("Call sound comes from", "All sound on this Mac")}
 
 
 class MacUi:

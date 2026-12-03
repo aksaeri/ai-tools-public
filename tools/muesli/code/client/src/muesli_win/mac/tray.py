@@ -11,46 +11,31 @@ from ..tray import menu_calls
 
 ICON_PX = 36                       # 18 pt menu bar icon at 2x
 TEMPLATE_STATES = ("idle", "pending")   # light grey on Windows' dark taskbar; on a Mac, follow the menu bar
+MAC_COLORS = {"rec": "#FF3B30"}         # the system red, as Voice Key's recording icon (shared Mac design)
 
 
-def menu_items(app, calls: dict) -> list[dict]:
-    """Visible items only, in the Windows order. Each is {id, label, enabled} or {sep: True}."""
-    idle = app.state == "idle"
-    out = [{"id": "status", "label": app.menu_status(), "enabled": False}, {"sep": True}]
-    if idle:
-        out.append({"id": "record", "label": "Record", "enabled": True})
-    else:
-        out += [{"id": "pause", "label": "Resume" if app.state == "paused" else "Pause", "enabled": True},
-                {"id": "stop", "label": "Stop and save", "enabled": True},
-                {"id": "discard", "label": "Discard recording…", "enabled": True}]
-    if not app.widget_visible:
-        out.append({"id": "show", "label": "Show window", "enabled": True})
-    if calls["review"] is not None:
-        out += [{"id": "review", "label": f"Review: {calls['review'].get('title') or 'untitled call'}", "enabled": True},
-                {"id": "file", "label": "File as is", "enabled": True}]
-    if calls["failed"]:
-        out.append({"id": "failed", "label": "Last call: transcription failed", "enabled": False})
-    out += [{"sep": True},
-            {"id": "reset_pos", "label": "Reset window position", "enabled": True},
-            {"id": "settings", "label": "Settings…", "enabled": True},
-            {"id": "log", "label": "Open log", "enabled": True},
-            {"id": "quit", "label": "Quit", "enabled": True}]
-    return out
+from ..menu import PRIVATE_LABEL, menu_items as _menu_items  # noqa: F401
+from .hotkeys import format_mac
+
+
+def menu_items(app, calls: dict, mics: list[str] | None = None) -> list[dict]:
+    return _menu_items(app, calls, mics, fmt=format_mac)
 
 
 def icon_png(state: str) -> str:
     buf = io.BytesIO()
-    make_icon(state, ICON_PX).save(buf, format="PNG")
+    make_icon(state, ICON_PX, MAC_COLORS.get(state)).save(buf, format="PNG")
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 class MacTray:
-    def __init__(self, app, ui, uploader, log_path: Path, open_settings, channel, opener=None):
+    def __init__(self, app, ui, uploader, log_path: Path, open_settings, channel, opener=None, mics=None):
         self.app, self.ui, self.uploader = app, ui, uploader
         self.log_path = Path(log_path)
         self.open_settings = open_settings
         self.ch = channel
         self.opener = opener or (lambda *args: subprocess.Popen(["open", *args]))
+        self.mics = mics or (lambda: [])     # input device names, from muesli.app's audio report
         self._last = None
         self._last_at = float("-inf")
         self._sent: dict = {}
@@ -70,7 +55,7 @@ class MacTray:
         try:
             a = self.app
             state = a.tray_icon_state()
-            msg = {"t": "tray", "tooltip": f"muesli: {a.tray_status()}", "menu": menu_items(a, self._calls())}
+            msg = {"t": "tray", "tooltip": f"muesli: {a.tray_status()}", "menu": menu_items(a, self._calls(), self.mics())}
             if state != self._sent.get("state"):
                 msg["icon"], msg["template"] = icon_png(state), state in TEMPLATE_STATES
             if msg["tooltip"] == self._sent.get("tooltip") and msg["menu"] == self._sent.get("menu") and "icon" not in msg:
@@ -88,11 +73,25 @@ class MacTray:
         self.ch.send({"t": "notify", "id": None, "title": title, "body": body, "buttons": [], "default": "",
                       "expire_s": None})
 
+    def settings_action(self, what: str) -> None:
+        """Buttons in the Settings window."""
+        if what == "log":
+            self.opener("-t", str(self.log_path))
+        elif what == "config":
+            self.opener("-t", str(self.log_path.parent / "config.json"))
+        elif what == "reset_pos":
+            self.app.reset_widget_pos()
+
     def clicked(self, item: str) -> None:
         """A menu item, on the UI thread."""
         a = self.app
         if item == "record":
             a.start()
+        elif item == "local_next":
+            a.toggle_local_next()
+        elif item.startswith("mic:"):
+            a.choose_device("mic", item[4:] or None)
+            self.update()
         elif item == "pause":
             a.toggle_pause()
         elif item == "stop":
@@ -113,7 +112,7 @@ class MacTray:
             a.reset_widget_pos()
         elif item == "settings":
             self.open_settings()
-        elif item == "log":
-            self.opener("-t", str(self.log_path))
+        elif item in ("log", "config"):
+            self.settings_action(item)
         elif item == "quit":
             a.quit()

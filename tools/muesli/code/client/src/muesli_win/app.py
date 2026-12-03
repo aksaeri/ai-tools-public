@@ -52,6 +52,13 @@ def is_review_link(url, endpoint: str) -> bool:
     return u.path.startswith(prefix) and bool(ULID_RE.match(u.path[len(prefix):]))
 
 
+def _is_loopback(url) -> bool:
+    try:
+        return urlsplit(url).hostname in ("127.0.0.1", "localhost", "::1")
+    except (ValueError, TypeError):
+        return False
+
+
 def rebuilt_review_link(url, endpoint: str) -> str | None:
     """The same session's review page on the configured endpoint, when the server's link
     names the endpoint differently (http://name vs https://full.name). None unless the
@@ -91,6 +98,9 @@ class MuesliApp:
         self.confirm = confirm or (lambda text: False)
         self.handsfree = handsfree      # the Mac knows Bluetooth by transport type, not by name
         self.state = "idle"
+        self.local_available = False   # the Mac sets this: it can transcribe on the machine itself
+        self.local_next = False        # "Private next recording (on this Mac)": one recording, then off
+        self.local_api = None          # the Mac's own server, for calls kept on the Mac
         self.session: Session | None = None
         self.recorder = None
         self.widget_visible = False
@@ -171,7 +181,8 @@ class MuesliApp:
             return
         self.session = Session.start(self.root, mic_device=info["mic_device"], call_device=info["call_device"],
                                      t0=info["t0"], started_at=self.wall(), client_version=__version__,
-                                     session_id=sid, dry_run=self.dry_run)
+                                     session_id=sid, dry_run=self.dry_run, local=self.local_next)
+        kept_here, self.local_next = self.local_next, False
         self.recorder = rec
         self.bluetooth = bool(info.get("bluetooth"))
         now = self.clock()
@@ -190,7 +201,13 @@ class MuesliApp:
         self.logger.info("recording %s: mic=%r call=%r", sid, info["mic_device"], info["call_device"])
         self.ui.show_widget()
         self._render()
-        self.spawn(self._refresh_people)
+        if not kept_here:                  # a confidential call tells the remote server nothing, not even "now"
+            self.spawn(self._refresh_people)
+
+    def toggle_local_next(self) -> None:
+        if self.local_available and self.state == "idle":
+            self.local_next = not self.local_next
+            self.tray_update()
 
     def toggle_pause(self) -> None:
         now = self.clock()
@@ -364,10 +381,23 @@ class MuesliApp:
         self.logger.warning("hotkey %s: %s", name, msg)
         self.tray_update()
 
+    def _is_local_session(self, sid: str) -> bool:
+        try:
+            return bool(Session.load(self.root / sid).manifest.get("local"))
+        except (OSError, ValueError):
+            return False
+
     def file_as_is(self, sid: str) -> None:
+        api = self.api
+        if self._is_local_session(sid):
+            api = self.local_api
+            if api is None:
+                self.logger.warning("file as is %s: kept on this Mac but there's no local server", sid)
+                return
+
         def go():
             try:
-                code = self.api.file_as_is(sid)
+                code = api.file_as_is(sid)
                 self.logger.info("file as is %s -> HTTP %s", sid, code)
             except Exception as err:
                 self.logger.error("file as is %s failed: %s", sid, err)
@@ -377,7 +407,13 @@ class MuesliApp:
     def review(self, url: str | None) -> None:
         """Open a review link, but only one to the configured server's own review page:
         the link comes from the server, and the opener would run anything it was given."""
-        link = url if is_review_link(url, self.cfg["endpoint"]) else rebuilt_review_link(url, self.cfg["endpoint"])
+        local = self.cfg.get("local_endpoint")
+        if is_review_link(url, self.cfg["endpoint"]) or (local and is_review_link(url, local)):
+            link = url
+        elif local and _is_loopback(url):
+            link = rebuilt_review_link(url, local)       # a private session's link never goes to the remote server
+        else:
+            link = rebuilt_review_link(url, self.cfg["endpoint"])
         if link is None:
             self.logger.warning("review link not opened: %r isn't a review page on the endpoint", url)
             return
@@ -443,6 +479,7 @@ class MuesliApp:
                 "warn_side": warning,
                 "chips": chips(people),
                 "paused": self.state == "paused",
+                "private": bool(self.session and self.session.manifest.get("local")),
                 "idle": idle}
 
     def tray_icon_state(self) -> str:

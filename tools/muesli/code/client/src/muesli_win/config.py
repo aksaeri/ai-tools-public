@@ -17,9 +17,11 @@ DEFAULTS = {
     "stop_confirm_s": 3.0,
     "status_poll_s": 30.0,
     "request_timeout_s": 30.0,
+    "local_endpoint": "http://127.0.0.1:8108",   # the Mac's own muesli server, for recordings kept on the Mac
+    "vault_dir": None,      # None = the default vault (mac/main.py); where the Mac's own server files confidential notes
 }
 
-_NULLABLE_STR = {"mic_name", "call_name"}
+_NULLABLE_STR = {"mic_name", "call_name", "vault_dir"}
 _POSITIVE = {"warn_after_s", "autostop_after_s", "chunk_seconds", "stop_confirm_s",
              "status_poll_s", "request_timeout_s"}
 

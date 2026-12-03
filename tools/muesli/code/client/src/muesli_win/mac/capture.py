@@ -39,6 +39,10 @@ class AudioState:
         with self._lock:
             return (self._ev.get("default_output") or {}).get("name")
 
+    def input_names(self) -> list[str]:
+        with self._lock:
+            return [d["name"] for d in self._ev.get("devices") or [] if d.get("input") and d.get("name")]
+
     def is_bluetooth(self, name: str | None) -> bool:
         if not name:
             return False

@@ -13,9 +13,12 @@ def device_info(version: str) -> str:
 
 class Api:
     def __init__(self, base_url: str, device_info: str, timeout: float = 30.0,
-                 transport: httpx.BaseTransport | None = None):
+                 transport: httpx.BaseTransport | None = None, token: str | None = None):
+        headers = {"X-Device-Info": device_info}
+        if token:
+            headers["X-Muesli-Token"] = token      # the Mac's own server takes only the client that started it
         self.http = httpx.Client(base_url=base_url.rstrip("/"), timeout=timeout, transport=transport,
-                                 headers={"X-Device-Info": device_info})
+                                 headers=headers)
 
     def healthz(self) -> bool:
         try:
@@ -23,6 +26,14 @@ class Api:
             return r.status_code == 200 and bool(r.json().get("ok"))
         except (httpx.HTTPError, ValueError):
             return False
+
+    def health_proof(self, nonce: str) -> str | None:
+        """The Mac's own server answers a nonce with an HMAC of its launch token."""
+        try:
+            r = self.http.get("/api/healthz", params={"nonce": nonce})
+            return r.json().get("proof") if r.status_code == 200 else None
+        except (httpx.HTTPError, ValueError, AttributeError):
+            return None
 
     def people(self) -> dict:
         r = self.http.get("/api/people")

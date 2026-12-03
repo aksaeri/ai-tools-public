@@ -22,16 +22,31 @@ final class StatusMenu: NSObject {
             item.button?.image = img
         }
         guard let items = m["menu"] as? [[String: Any]] else { return }
+        fill(menu, items)
+    }
+
+    private func fill(_ menu: NSMenu, _ items: [[String: Any]]) {
         menu.removeAllItems()
         for i in items {
             if i["sep"] as? Bool == true {
                 menu.addItem(.separator())
                 continue
             }
-            let mi = NSMenuItem(title: i["label"] as? String ?? "", action: #selector(clicked(_:)), keyEquivalent: "")
+            let id = i["id"] as? String
+            // ⌘, and ⌘Q as Mac apps show them (shared Mac design with Voice Key)
+            let key = id == "settings" ? "," : id == "quit" ? "q" : ""
+            let mi = NSMenuItem(title: i["label"] as? String ?? "", action: #selector(clicked(_:)), keyEquivalent: key)
             mi.target = self
-            mi.representedObject = i["id"] as? String
+            mi.representedObject = id
             mi.isEnabled = i["enabled"] as? Bool ?? true
+            mi.state = (i["checked"] as? Bool ?? false) ? .on : .off
+            if let sub = i["submenu"] as? [[String: Any]] {
+                let sm = NSMenu()
+                sm.autoenablesItems = false
+                fill(sm, sub)
+                mi.submenu = sm
+                mi.action = nil
+            }
             menu.addItem(mi)
         }
     }

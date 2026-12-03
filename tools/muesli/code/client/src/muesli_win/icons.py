@@ -42,8 +42,9 @@ def _shrink(m: Image.Image, px: int) -> Image.Image:
     return _square(m, px, np.min)
 
 
-def make_icon(state: str, size: int = 24) -> Image.Image:
-    key = (state, size)
+def make_icon(state: str, size: int = 24, color: str | None = None) -> Image.Image:
+    """color overrides the state's colour (the Mac's recording red is the system red)."""
+    key = (state, size, color)
     if key not in _cache:
         n = min(size, 64) * _SS   # the min/max filters get very slow above this; larger icons upscale the mask
         k = n / 16
@@ -57,7 +58,7 @@ def make_icon(state: str, size: int = 24) -> Image.Image:
         else:
             alpha = ImageChops.lighter(ImageChops.subtract(back, gap), front)
         # downscale only the mask: resizing RGBA rings the colour of thin outlines
-        img = Image.new("RGBA", (size, size), COLORS.get(state, COLORS["idle"]))
+        img = Image.new("RGBA", (size, size), color or COLORS.get(state, COLORS["idle"]))
         img.putalpha(alpha.resize((size, size), Image.LANCZOS))
         _cache[key] = img
     return _cache[key].copy()

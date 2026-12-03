@@ -186,7 +186,7 @@ def test_device_menu_lists_and_pick_is_remembered(mac):
     app, ui, ch = mac["app"], mac["ui"], mac["ch"]
     ui.handle({"t": "device_menu_open", "track": "mic"})
     m = ch.of("device_menu")[-1]
-    assert m["names"] == ["Built-in Mic", "AirPods"] and m["default_label"] == "Mac default" and m["current"] is None
+    assert m["names"] == ["Built-in Mic", "AirPods"] and m["default_label"] == "System default" and m["current"] is None
     ui.handle({"t": "device_pick", "track": "mic", "name": "AirPods"})
     assert app.cfg["mic_name"] == "AirPods"
     ui.handle({"t": "device_menu_open", "track": "call"})
@@ -240,17 +240,30 @@ def test_loop_runs_timers_and_posted_tasks():
 
 # -- menu bar ---------------------------------------------------------------------
 
-def test_menu_items_follow_the_windows_menu(mac):
+def test_menu_items_follow_the_shared_mac_order(mac):
     app = mac["app"]
     idle = [i.get("id") for i in menu_items(app, {"review": None, "failed": False})]
-    assert idle == ["status", None, "record", "show", None, "reset_pos", "settings", "log", "quit"]
+    assert idle == ["status", None, "record", "show", "mic", None, "settings", None, "quit"]
+    labels = {i.get("id"): i.get("label") for i in menu_items(app, {"review": None, "failed": False})}
+    assert labels["record"] == "Record ⌃⌥R" and labels["quit"] == "Quit muesli" and labels["settings"] == "Settings…"
     review = {"id": "S1", "title": "Petar S.", "review_url": "http://x/r"}
     items = menu_items(app, {"review": review, "failed": True})
     labels = [i.get("label") for i in items]
     assert "Review: Petar S." in labels and "File as is" in labels and "Last call: transcription failed" in labels
     app.start()
     rec = [i.get("label") for i in menu_items(app, {"review": None, "failed": False})]
-    assert rec[:5] == ["Recording", None, "Pause", "Stop and save", "Discard recording…"]
+    assert rec[:5] == ["Recording", None, "Pause ⌃⌥P", "Stop and save", "Discard recording…"]
+
+
+def test_microphone_submenu(mac):
+    app = mac["app"]
+    mic = next(i for i in menu_items(app, {"review": None, "failed": False}, ["MacBook Air Microphone", "AirPods"])
+               if i.get("id") == "mic")
+    assert [(x["label"], x["checked"]) for x in mic["submenu"]] == [
+        ("System default", True), ("MacBook Air Microphone", False), ("AirPods", False)]
+    app.cfg["mic_name"] = "AirPods"
+    mic = next(i for i in menu_items(app, {"review": None, "failed": False}, ["AirPods"]) if i.get("id") == "mic")
+    assert [x["checked"] for x in mic["submenu"]] == [False, True]
 
 
 def test_tray_sends_the_icon_only_when_the_state_changes(mac, tmp_path):
@@ -270,8 +283,13 @@ def test_tray_sends_the_icon_only_when_the_state_changes(mac, tmp_path):
     app.start()
     last = ch.of("tray")[-1]
     assert last["template"] is False and "icon" in last
-    tray.clicked("log")
-    assert opened == [("-t", str(tmp_path / "muesli.log"))]
+    tray.clicked("mic:AirPods")
+    assert app.cfg["mic_name"] == "AirPods"
+    tray.clicked("mic:")
+    assert app.cfg["mic_name"] is None
+    tray.settings_action("log")
+    tray.settings_action("config")
+    assert opened == [("-t", str(tmp_path / "muesli.log")), ("-t", str(tmp_path / "config.json"))]
     tray.clicked("stop")
     assert app.state == "idle"
 
@@ -336,6 +354,7 @@ def test_route_stores_audio_at_once_and_posts_the_rest():
 
     class Tray:
         clicked = object()
+        settings_action = object()
 
     class Toaster:
         activated = object()
@@ -346,8 +365,9 @@ def test_route_stores_audio_at_once_and_posts_the_rest():
     mac_main.route({"t": "menu", "id": "quit"}, ui=ui, audio=audio, tray=Tray, toaster=Toaster)
     mac_main.route({"t": "notification", "arg": "file=S"}, ui=ui, audio=audio, tray=Tray, toaster=Toaster)
     mac_main.route({"t": "click", "what": "pause"}, ui=ui, audio=audio, tray=Tray, toaster=Toaster)
+    mac_main.route({"t": "settings_action", "what": "log"}, ui=ui, audio=audio, tray=Tray, toaster=Toaster)
     assert posted == [(Tray.clicked, ("quit",)), (Toaster.activated, ("file=S",)),
-                      (Ui.handle, ({"t": "click", "what": "pause"},))]
+                      (Ui.handle, ({"t": "click", "what": "pause"},)), (Tray.settings_action, ("log",))]
 
 
 def test_mac_paths_and_device_info(monkeypatch, tmp_path):
@@ -538,3 +558,12 @@ def test_recorder_start_fails_cleanly_when_the_tap_fails(tmp_path):
     with pytest.raises(RuntimeError, match="tap refused"):
         r.start()
     assert all(not s.active for s in sd.streams)        # the mic isn't left open
+
+
+def test_mac_recording_icon_is_the_system_red():
+    import base64, io
+    from PIL import Image
+    from muesli_win.mac.tray import icon_png
+    img = Image.open(io.BytesIO(base64.b64decode(icon_png("rec")))).convert("RGBA")
+    px = max(img.getdata(), key=lambda p: p[3])
+    assert px[:3] == (0xFF, 0x3B, 0x30)

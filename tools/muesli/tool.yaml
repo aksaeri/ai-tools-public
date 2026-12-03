@@ -17,6 +17,7 @@ where:
       - Permission for the microphone, notifications and system audio recording
     notes:
       - The same window, menu and shortcuts as on Windows (⌃⌥R and ⌃⌥P).
+      - A private mode keeps a confidential call's audio on the Mac. It's transcribed on the Mac itself (Apple Silicon); after a one-time download of about 600 MB of models, nothing is sent anywhere.
   - label: Your server
     tag: false
     status: What it needs
@@ -34,7 +35,7 @@ media:
     caption: "A few minutes later: play each voice to check the name it was given, then file. The note lands in your notes folder."
   - video: demo/video/clip-mac.mp4
     poster: demo/video/clip-mac.jpg
-    caption: "On a Mac: the same window, menu and shortcuts (⌃⌥R), floating over the call."
+    caption: "On a Mac: the same window, menu and shortcuts (⌃⌥R), floating over the call. A private mode turns the window violet and keeps the whole call on the Mac."
   - video: demo/video/clip-flow-wide.mp4
     poster: demo/video/clip-flow-wide.jpg
     narrow_video: demo/video/clip-flow-stacked.mp4

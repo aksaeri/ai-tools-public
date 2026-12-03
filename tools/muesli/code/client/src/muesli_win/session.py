@@ -79,7 +79,7 @@ class Session:
     @classmethod
     def start(cls, root: Path, *, mic_device: str, call_device: str, t0: float,
               started_at: datetime, client_version: str, session_id: str | None = None,
-              dry_run: bool = False) -> "Session":
+              dry_run: bool = False, local: bool = False) -> "Session":
         sid = session_id or new_ulid()
         d = Path(root) / sid
         (d / "mic").mkdir(parents=True, exist_ok=True)   # the recorder may have created them already
@@ -87,6 +87,8 @@ class Session:
         m = {"id": sid, "client_version": client_version, "started_at": iso_local(started_at),
              "t0": t0, "mic_device": mic_device, "call_device": call_device,
              "device_changes": [], "pauses": [], "people": [], "stopped_at": None, "stop_reason": None}
+        if local:
+            m["local"] = True       # kept on the Mac: uploaded only to its own server (uploader.py)
         s = cls(d, m)
         # local.json before session.json: the uploader only looks at folders with a
         # session.json, so it never sees a dry-run session without its mark

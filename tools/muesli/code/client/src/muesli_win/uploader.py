@@ -19,9 +19,10 @@ TERMINAL = ("filed", "failed")
 
 class Uploader:
     def __init__(self, root: Path, api, logger, *, dry_run: bool = False, poll_s: float = 30.0,
-                 clock=time.monotonic, on_ready=None, on_failed=None, on_change=None):
+                 clock=time.monotonic, on_ready=None, on_failed=None, on_change=None, local_api=None):
         self.root = Path(root)
         self.api = api
+        self.local_api = local_api      # the Mac's own server: the only place a "local" session may go
         self.logger = logger
         self.dry_run = dry_run
         self.poll_s = poll_s
@@ -103,8 +104,11 @@ class Uploader:
                 for s in self._live_sessions():
                     try:
                         self._sync(s, now)
-                    except httpx.HTTPError:
-                        raise
+                    except httpx.HTTPError as err:
+                        if not s.manifest.get("local"):
+                            raise
+                        # the Mac's own server is down: that session waits; the server uploads carry on
+                        self.logger.info("session %s: local server unreachable (%s); waiting", s.id, err)
                     except Exception:
                         self.logger.exception("session %s: upload failed; trying the others", s.id)
                 self._fails, self.healthy = 0, True
@@ -115,6 +119,16 @@ class Uploader:
                 self.logger.info("upload paused (%s); retry in %ss", err, self._next_try - now)
         self.on_change()
 
+    def _api(self, s: Session):
+        """Where this session goes. A session kept on the Mac never goes to the configured
+        server: with no local server it waits on disk (None)."""
+        if s.manifest.get("local"):
+            if self.local_api is None and s.id not in self._skipped:
+                self._skipped.add(s.id)
+                self.logger.warning("session %s is kept on this machine but there's no local server; waiting", s.id)
+            return self.local_api
+        return self.api
+
     def _discard_thrown_away(self) -> None:
         """Recordings discarded in the window: delete whatever reached the server,
         then the folder. The app deleted the audio already; a discarded session is
@@ -122,7 +136,17 @@ class Uploader:
         for s in self._sessions():
             if not s.local.get("discarded"):
                 continue
-            code = self.api.discard(s.id)          # an HTTPError waits for the next try like any upload
+            api = self._api(s)
+            if api is None:
+                shutil.rmtree(s.dir, ignore_errors=True)    # nothing of it ever left this machine
+                continue
+            try:
+                code = api.discard(s.id)
+            except httpx.HTTPError as err:
+                if not s.manifest.get("local"):
+                    raise
+                self.logger.info("discard %s: local server unreachable (%s); later", s.id, err)
+                continue          # an HTTPError waits for the next try like any upload
             if code == 409:
                 self.logger.error("server already finished discarded session %s; deleting it here only", s.id)
             elif code not in (200, 404):
@@ -132,12 +156,15 @@ class Uploader:
             self.logger.info("discarded session %s deleted", s.id)
 
     def _sync(self, s: Session, now: float) -> None:
+        api = self._api(s)
+        if api is None:
+            return
         if s.local.get("finished"):
             self._poll(s, now)
             return
         version = s.local.get("manifest_version", 0)
         if s.local.get("manifest_sent", 0) < version:
-            code = self.api.put_manifest(s.id, s.manifest)
+            code = api.put_manifest(s.id, s.manifest)
             if code in (200, 409):          # 409: server is past receiving; nothing more to tell it
                 s.local.update(manifest_sent=version)
             else:
@@ -154,7 +181,7 @@ class Uploader:
                     rel = f"{track}/{f.name}"
                     if rel in sent:
                         continue
-                    code = self.api.put_chunk(s.id, track, f.name, f.read_bytes())
+                    code = api.put_chunk(s.id, track, f.name, f.read_bytes())
                     if code == 404:          # server has no manifest for this session
                         s.local.update(manifest_sent=0)
                         return
@@ -167,7 +194,7 @@ class Uploader:
                     s.local.update(sent=sorted(sent))
         if not s.local.get("stopped"):
             return
-        code, body = self.api.finish(s.id, {t: len(complete[t]) for t in TRACKS})
+        code, body = api.finish(s.id, {t: len(complete[t]) for t in TRACKS})
         if code in (200, 202):
             s.local.update(finished=True, status=body.get("status", "queued"))
             for track in TRACKS:
@@ -183,7 +210,7 @@ class Uploader:
         if s.local.get("status") in TERMINAL or now < self._next_poll.get(s.id, 0.0):
             return
         self._next_poll[s.id] = now + self.poll_s
-        st = self.api.status(s.id)
+        st = self._api(s).status(s.id)
         status = st.get("status")
         s.local.update(status=status, title=st.get("title"), review_url=st.get("review_url"),
                        error=st.get("error"), duration_s=st.get("duration_s"))
