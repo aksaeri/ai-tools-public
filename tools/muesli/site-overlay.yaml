@@ -1,0 +1,6 @@
+# Owned by the ai-tools desk; merged over tool.yaml at build time.
+art: demo/art.webp
+art_title: Sorting braid, night
+links:
+- label: The server half, shared with Voice Key
+  href: ../voice-key/how-it-works/#home-server

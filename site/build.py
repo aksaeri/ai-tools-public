@@ -40,6 +40,9 @@ def load_tools(cfg):
             if not (d / "tool.yaml").exists():
                 continue
             t = yaml.safe_load((d / "tool.yaml").read_text()) or {}
+            # site-overlay.yaml holds the fields the site owns (art, links); the tool's own desk owns tool.yaml.
+            if (d / "site-overlay.yaml").exists():
+                t.update(yaml.safe_load((d / "site-overlay.yaml").read_text()) or {})
             t["sec"] = sec
             tools.append(_load_one(t, d))
     return sorted(tools, key=lambda t: (t.get("order", 99), t["slug"]))
