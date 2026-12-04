@@ -36,6 +36,21 @@ def route(ev: dict, *, ui, audio, tray, toaster) -> None:
         ui.post(ui.handle, ev)
 
 
+def relaunch(*, channel_fd: int, procs: list, dry_run: bool, execv=os.execv) -> None:
+    """Start this Python side afresh in the same process (same pid, so muesli.app keeps its
+    pipes): the cure for a PortAudio call stuck inside CoreAudio, which nothing else frees.
+    Recordings are on disk and upload from the new process; the local server is stopped first,
+    because the new one starts its own with a new token."""
+    for p in procs:
+        try:
+            p.terminate()
+        except Exception:
+            pass
+    os.dup2(channel_fd, 1)                # fd 1 was pointed at stderr; the new process talks on it
+    argv = [sys.executable, "-I", "-u", "-m", "muesli_win"] + (["--dry-run"] if dry_run else [])
+    execv(sys.executable, argv)
+
+
 def local_mode_available() -> bool:
     """On-device transcription needs the server package (installed on macOS only)."""
     try:
@@ -114,9 +129,15 @@ def main(dry_run: bool = False) -> int:
                 logger.error("confirm dialog failed: %s", err)
                 return False
 
+        recorders: list = []
+
+        def make_recorder(d, **kw):
+            r = MacRecorder(d, audio=audio, tap_cmd=tap_cmd, logger=logger, **kw)
+            recorders.append(r)
+            return r
+
         app = MuesliApp(cfg, logger, sessions_root=sessions,
-                        recorder_factory=lambda d, **kw: MacRecorder(d, audio=audio, tap_cmd=tap_cmd, logger=logger,
-                                                                     **kw),
+                        recorder_factory=make_recorder,
                         uploader=uploader, people=people, api=api, notifier=toaster, ui=ui,
                         save_cfg=lambda c: config.save(cfg_path, c),
                         open_url=lambda u: subprocess.Popen(["open", u]),
@@ -151,6 +172,16 @@ def main(dry_run: bool = False) -> int:
         stop = threading.Event()
         threading.Thread(target=uploader.run, args=(stop,), daemon=True, name="upload").start()
         ui.every(200, app.tick)
+
+        def restart_if_audio_stuck():
+            # bounded PortAudio calls let the recording finish and save; then start afresh
+            if app.state == "idle" and any(r.stuck for r in recorders):
+                logger.error("the Mac's audio system got stuck (PortAudio); restarting muesli's Python side")
+                ch.send({"t": "notify", "id": None, "title": "muesli restarted its audio",
+                         "body": "macOS's audio stopped responding. Your recording was saved.",
+                         "buttons": [], "default": "", "expire_s": 60})
+                relaunch(channel_fd=wfile.fileno(), procs=procs, dry_run=dry_run)
+        ui.every(1000, restart_if_audio_stuck)
         app.startup()
         logger.info("muesli-mac %s started%s; endpoint=%s", __version__, " (dry run)" if dry_run else "",
                     cfg["endpoint"])

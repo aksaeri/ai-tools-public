@@ -66,6 +66,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch t {
         case "hello":
             Log.write("python says hello: \(m["version"] ?? "?")\((m["dry_run"] as? Bool ?? false) ? " (dry run)" : "")")
+            // also after Python restarts itself in place (stuck audio): tell it the devices again
+            child?.send(audio.message())
         case "show":
             widget.show(pos: m["pos"] as? [NSNumber])
         case "hide":

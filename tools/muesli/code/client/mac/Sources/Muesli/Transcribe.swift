@@ -17,12 +17,17 @@ enum TranscribeMain {
         }
         let url = URL(fileURLWithPath: path)
         let diarize = args.contains("--diarize")
+        // stdout is for the JSON alone: Core ML and FluidAudio can print notices on it
+        // ("E5RT encountered an STL exception"), so point fd 1 at stderr and keep
+        // a private copy of the real stdout for the answer.
+        let answer = FileHandle(fileDescriptor: dup(1), closeOnDealloc: true)
+        dup2(2, 1)
         Task {
             do {
                 let tokens = try await transcribe(url, diarize: diarize)
                 let data = try JSONSerialization.data(withJSONObject: ["tokens": tokens])
-                FileHandle.standardOutput.write(data)
-                FileHandle.standardOutput.write("\n".data(using: .utf8)!)
+                answer.write(data)
+                answer.write("\n".data(using: .utf8)!)
                 exit(0)
             } catch {
                 fail("\(error)", code: 1)

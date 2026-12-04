@@ -13,9 +13,9 @@ A meeting bot (a service that joins the call as an extra participant) can't join
 1. When a call starts, you press a shortcut (Ctrl+Alt+R on Windows, ⌃⌥R on the Mac) or click Record. A small window appears in the corner, above the call. Recording also works offline.
 2. The window shows two calm level meters, "You" and "Call", so you can see that both sides are arriving. An amber line warns if one side has been silent for two minutes while the other has sound.
 3. You type the names of the people on the call into an "Add person" box. Suggestions come from people you've met before.
-4. Stop takes two presses within three seconds. For the first two minutes the window also offers "Discard", for a call recorded by mistake.
+4. Stop takes two presses within three seconds. For the first two minutes the window also shows a bin icon to discard a call recorded by mistake (click it twice).
 5. A notification says "Saved, 25 min. Transcribing now." A few minutes later a second one says "Ready to check", with Review and File as is buttons.
-6. Review opens the review page in a browser. Each speaker has a 10-second clip and a name picker, and the meeting has a suggested title. File as is, or leaving the page for an hour, files the note anyway.
+6. Review opens the review page in a browser. Each speaker has a 10-second clip and a name picker, and the meeting has a suggested title. File as is, or leaving the page for an hour, files the note anyway. Discard deletes the call's audio and transcript and files nothing.
 7. The note lands in a notes folder as markdown with simple frontmatter: title, date, time, duration, and the transcript as `**Name** [m:ss]: text`. The audio stays on the server.
 8. **On a Mac, a confidential call can stay on the laptop.** Before recording, tick "Private next recording (on this Mac)" in the menu. The window turns violet, with no label, so you can see at a glance that the call is private. After you stop, the Mac transcribes it and labels the speakers itself, about 17 seconds for a 45-minute call on an M5, and serves the review page from 127.0.0.1. The audio never leaves the Mac, and nothing goes to the home server or any cloud service; the only network use is a one-time download of the models. The note goes to the notes folder marked `source: muesli_local`, so the tool that enriches notes with a cloud model leaves it alone.
 
@@ -42,7 +42,7 @@ A meeting bot (a service that joins the call as an extra participant) can't join
 2. **Remove the echo before transcribing, not after.** On laptop speakers, almost every word from the other side also turned up on the microphone track. Dropping duplicate words alone still left stray words in my lines. After offline echo removal, none did in a real-room test. With headphones you can skip this step.
 3. **One shared clock, logged per callback.** WASAPI loopback, and the Mac's tap, deliver nothing while nothing plays, so a track can't be placed by counting samples. Each block of audio carries the time it arrived; the server rebuilds the silence from the gaps.
 4. **Keep every original, forever.** Audio is cheap to store and expensive to lose. Transcripts can be redone as models improve.
-5. **Stop needs two presses; Discard only for the first two minutes.** A stopped call can't be restarted. A mis-click during a call is easy.
+5. **Stop needs two presses; Discard in the window only for the first two minutes.** A stopped call can't be restarted, and a mis-click during a call is easy. Later, a call can still be discarded from its review page.
 6. **The window never changes size.** Anything that would make it grow goes in the bottom line or a popup.
 7. **Names are settled before the note is filed,** because anything that processes notes later (links, summaries) works from the names.
 8. **The review page files itself after an hour.** A note with "Speaker 2" in it beats no note.
@@ -75,7 +75,7 @@ The recorder apps are published as the reference implementation: [muesli on GitH
 - `client/src/muesli_win/chunker.py`: 60-second chunks, the per-callback timing log, and recovering a chunk after a crash.
 - `client/src/muesli_win/uploader.py`: the upload queue, hash checks, retries and status polling.
 - `client/src/muesli_win/capture.py` and `devices.py`: Windows capture, following the default devices, and reopening with retries.
-- `client/src/muesli_win/mac/`: the Mac side of the Python core. It talks to the Swift app over JSON lines on stdin/stdout.
+- `client/src/muesli_win/mac/`: the Mac side of the Python core. It talks to the Swift app over JSON lines on stdin/stdout. Every PortAudio call there has a time limit: on a Mac, stopping a stream can hang inside Core Audio, and then the recording is saved and the Python side restarts itself.
 - `client/mac/Sources/Muesli/Tap.swift`: the Core Audio process tap and the private aggregate device behind it.
 - `client/mac/Sources/Muesli/Widget.swift`: the window, drawn natively to the same layout as the Windows one, and the private colour.
 - `client/mac/Sources/Muesli/Transcribe.swift`: `muesli transcribe <audio> [--diarize]`, the on-device engine for private recordings. It prints each word with its start, end and speaker, in the same shape the server reads from Soniox.

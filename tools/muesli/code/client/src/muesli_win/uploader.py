@@ -14,7 +14,7 @@ from .session import Session, load_or_set_aside
 
 BACKOFF_S = (2, 5, 15, 30, 60)
 TRACKS = ("mic", "call")
-TERMINAL = ("filed", "failed")
+TERMINAL = ("filed", "failed", "discarded")
 
 
 class Uploader:
@@ -109,6 +109,12 @@ class Uploader:
                             raise
                         # the Mac's own server is down: that session waits; the server uploads carry on
                         self.logger.info("session %s: local server unreachable (%s); waiting", s.id, err)
+                    except FileNotFoundError as err:
+                        if not (s.dir / "session.json").exists() or s.local.get("discarded"):
+                            # discarded while this pass was reading it: the folder went away under us
+                            self.logger.info("session %s was discarded during upload; skipped", s.id)
+                        else:
+                            self.logger.exception("session %s: upload failed; trying the others", s.id)
                     except Exception:
                         self.logger.exception("session %s: upload failed; trying the others", s.id)
                 self._fails, self.healthy = 0, True
@@ -219,7 +225,7 @@ class Uploader:
             self.on_ready(s.id, st.get("title"), st.get("review_url"))
         elif status == "failed":
             self.on_failed(s.id, st.get("error"))
-        elif status == "filed":
+        elif status in ("filed", "discarded"):    # discarded: thrown away on the review page
             shutil.rmtree(s.dir, ignore_errors=True)
 
     def run(self, stop: threading.Event, interval: float = 2.0) -> None:

@@ -291,3 +291,35 @@ def test_api_sends_the_token():
         return httpx.Response(200, json={"people": []})
     Api("http://127.0.0.1:8108", "t", transport=httpx.MockTransport(handler), token="t0k").people()
     assert seen["token"] == "t0k"
+
+
+def test_a_session_discarded_mid_upload_is_skipped_quietly(tmp_path, caplog):
+    import shutil
+    calls = []
+    s = _stopped_local_session(tmp_path)
+    s.manifest.pop("local")
+    s.save()
+
+    class Racing(Api):
+        def put_chunk(self, sid, track, name, data):
+            if track == "mic":                      # the app's discard lands after the chunks were listed
+                s.local.update(discarded=True)
+                shutil.rmtree(s.dir / "call", ignore_errors=True)
+            return 201
+    up = Uploader(tmp_path, Racing("the server", calls), log)
+    with caplog.at_level("INFO"):
+        up.step()
+    assert "discarded during upload" in caplog.text and "Traceback" not in caplog.text
+
+
+def test_a_call_discarded_on_the_review_page_is_tidied_away(tmp_path):
+    from muesli_win.uploader import Uploader
+    s = _stopped_local_session(tmp_path)
+    s.manifest.pop("local"); s.save()
+    s.local.update(finished=True, status="review_open")
+
+    class A(Api):
+        def status(self, sid):
+            return {"status": "discarded"}
+    Uploader(tmp_path, A("the server", []), log).step()
+    assert not s.dir.exists()

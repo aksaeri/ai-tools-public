@@ -16,6 +16,30 @@ from ..capture import MONITOR_S, TRACKS, Recorder
 from ..devices import match_name, should_reopen
 
 TAP_HEADER_TIMEOUT_S = 5.0
+# PortAudio can deadlock inside CoreAudio (Voice Key on this MacBook, 4 Dec 2026: Pa_StopStream's
+# AudioDeviceStop waiting on the HAL mutex while PortAudio's start/stop callback waited on the
+# AudioUnit lock). Every PortAudio call is bounded; a hung one marks the recorder stuck, and the
+# Mac main restarts the Python side once the recording is saved (mac/main.py, relaunch).
+AUDIO_TIMEOUT_S = 4.0
+
+
+class AudioStuck(RuntimeError):
+    """A PortAudio call hung; this process can't safely use the audio system again."""
+
+
+def _bounded(fn, timeout: float) -> bool:
+    """Run fn on a daemon thread; True if it finished within timeout. A native call that
+    never returns then strands only that thread. Exceptions inside fn are the caller's to
+    catch (pass a wrapper that records them)."""
+    done = threading.Event()
+
+    def run():
+        try:
+            fn()
+        finally:
+            done.set()
+    threading.Thread(target=run, daemon=True, name="audio-call").start()
+    return done.wait(timeout)
 
 
 class AudioState:
@@ -69,13 +93,16 @@ def find_mic(sd, wanted: str | None) -> dict:
     return dict(d, index=d.get("index", sd.default.device[0]))
 
 
-def fresh_portaudio(sd) -> None:
-    """PortAudio lists devices as they were at its init; start it again (only with no stream open)."""
-    try:
-        sd._terminate()
-        sd._initialize()
-    except Exception:
-        pass
+def fresh_portaudio(sd) -> bool:
+    """PortAudio lists devices as they were at its init; start it again (only with no stream open).
+    False if it hung (the audio system is stuck)."""
+    def run():
+        try:
+            sd._terminate()
+            sd._initialize()
+        except Exception:
+            pass
+    return _bounded(run, AUDIO_TIMEOUT_S)
 
 
 def list_devices(track: str, sd=None) -> list[str]:
@@ -98,19 +125,47 @@ class _PortAudio:
 
 
 class MicStream:
+    """A PortAudio input stream whose start, stop and close are each bounded by AUDIO_TIMEOUT_S."""
+
     def __init__(self, sd, device: dict, channels: int, rate: int, on_block):
-        self.s = sd.RawInputStream(device=device["index"], channels=channels, samplerate=rate, dtype="int16",
-                                   blocksize=rate // 100, callback=lambda data, frames, t, status: on_block(bytes(data)))
-        self.s.start()
+        self.stuck = False
+        box = {}
+
+        def open_and_start():
+            try:
+                s = sd.RawInputStream(device=device["index"], channels=channels, samplerate=rate, dtype="int16",
+                                      blocksize=rate // 100,
+                                      callback=lambda data, frames, t, status: on_block(bytes(data)))
+                s.start()
+                box["s"] = s
+            except BaseException as err:     # noqa: BLE001 - raised below, on the caller's thread
+                box["err"] = err
+        if not _bounded(open_and_start, AUDIO_TIMEOUT_S):
+            self.stuck = True
+            raise AudioStuck("the microphone didn't start: the Mac's audio system is stuck")
+        if "err" in box:
+            raise box["err"]
+        self.s = box["s"]
 
     def is_active(self) -> bool:
-        return bool(self.s.active)
+        return not self.stuck and bool(self.s.active)
+
+    def _call(self, name: str) -> None:
+        if self.stuck:
+            return                            # never touch a stream that already hung
+        def run():
+            try:
+                getattr(self.s, name)()
+            except Exception:
+                pass
+        if not _bounded(run, AUDIO_TIMEOUT_S):
+            self.stuck = True
 
     def stop_stream(self) -> None:
-        self.s.stop()
+        self._call("stop")
 
     def close(self) -> None:
-        self.s.close()
+        self._call("close")
 
 
 class TapStream:
@@ -202,6 +257,7 @@ class MacRecorder(Recorder):
         self.tap_cmd = list(tap_cmd)
         self._sd = sd
         self._tap_popen = tap_popen
+        self._audio_stuck = False
 
     @property
     def sd(self):
@@ -220,9 +276,22 @@ class MacRecorder(Recorder):
         with self._lock:
             return [d["name"] for d in mic_devices(self.sd)]   # as PortAudio saw them at the last open
 
+    def _close_all(self) -> None:
+        streams = list(self._streams.values())
+        super()._close_all()
+        if any(getattr(x, "stuck", False) for x in streams):
+            self._audio_stuck = True        # remembered after the streams are dropped
+
+    @property
+    def stuck(self) -> bool:
+        """A PortAudio call hung: the recording is saved, but this process must restart."""
+        return self._audio_stuck or any(getattr(s, "stuck", False) for s in list(self._streams.values()))
+
     def _open_streams(self, strict: bool) -> dict:
         sd = self.sd
-        fresh_portaudio(sd)
+        if not fresh_portaudio(sd):
+            self._audio_stuck = True
+            raise AudioStuck("the Mac's audio system is stuck")
         self._p = _PortAudio(sd)
         self._dev = {}
         gen = self._gen
@@ -246,6 +315,8 @@ class MacRecorder(Recorder):
                 self._streams[track] = stream
                 self._dev[track] = {"name": name}
             except Exception as err:
+                if isinstance(err, AudioStuck):
+                    self._audio_stuck = True
                 if strict:
                     raise
                 failed[track] = err

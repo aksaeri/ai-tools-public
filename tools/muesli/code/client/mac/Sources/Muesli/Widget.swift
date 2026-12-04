@@ -196,6 +196,36 @@ final class PopupPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
+/// The name box's cell: text centred vertically in the 28 pt field and inset 6 pt from the left, for
+/// drawing and for the editor alike (a plain NSTextFieldCell pins the text to the top-left corner).
+final class PaddedCell: NSTextFieldCell {
+    let inset: CGFloat = 6
+
+    private func centred(_ rect: NSRect) -> NSRect {
+        var r = rect.insetBy(dx: inset, dy: 0)
+        let f = font ?? NSFont.systemFont(ofSize: 12)
+        let h = ceil(f.ascender - f.descender + f.leading)
+        r.origin.y = rect.minY + floor((rect.height - h) / 2)
+        r.size.height = h
+        return r
+    }
+
+    override func drawingRect(forBounds rect: NSRect) -> NSRect {
+        centred(super.drawingRect(forBounds: rect))
+    }
+
+    override func edit(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText,
+                       delegate: Any?, event: NSEvent?) {
+        super.edit(withFrame: centred(rect), in: controlView, editor: textObj, delegate: delegate, event: event)
+    }
+
+    override func select(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText,
+                         delegate: Any?, start selStart: Int, length selLength: Int) {
+        super.select(withFrame: centred(rect), in: controlView, editor: textObj, delegate: delegate,
+                     start: selStart, length: selLength)
+    }
+}
+
 /// The name box: tells the widget when it gets focus, so the list opens on click.
 final class NameField: NSTextField {
     var onFocus: (() -> Void)?
@@ -234,6 +264,7 @@ final class Widget: NSObject, NSTextFieldDelegate {
     private let pauseBtn = FlatButton(frame: NSRect(x: BASE_W - 92, y: 59, width: 36, height: 32))
     private let stopBtn = FlatButton(frame: NSRect(x: BASE_W - 60, y: 59, width: 50, height: 32))
     private let line = TextView(frame: NSRect(x: 10, y: 97, width: 220, height: 14))
+    private let discard = FlatButton(frame: NSRect(x: 8, y: 95, width: 18, height: 18))
     private var idle: Bool?
     private var lineKind = ""
     private var hasPeople = false
@@ -257,7 +288,12 @@ final class Widget: NSObject, NSTextFieldDelegate {
         }
         timer.alignRight = true
         timer.textFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-        close.symbol = "xmark"
+        close.symbol = "minus"                  // hides the window; it never discards (the trash icon does)
+        close.toolTip = "Hide window"
+        discard.symbol = "trash"
+        discard.toolTip = "Discard recording"
+        discard.isHidden = true
+        discard.onClick = { [weak self] in self?.send?(["t": "click", "what": "discard"]) }
         close.onClick = { [weak self] in
             self?.hide()
             self?.send?(["t": "click", "what": "close"])
@@ -266,6 +302,10 @@ final class Widget: NSObject, NSTextFieldDelegate {
         stopBtn.onClick = { [weak self] in self?.send?(["t": "click", "what": "primary"]) }
         line.onClick = nil
         status.textFont = font(12, bold: true)
+        let cell = PaddedCell(textCell: "")
+        cell.isEditable = true
+        cell.isSelectable = true
+        entry.cell = cell
         entry.isBordered = false
         entry.focusRingType = .none
         entry.drawsBackground = true
@@ -280,7 +320,7 @@ final class Widget: NSObject, NSTextFieldDelegate {
         entry.onFocus = { [weak self] in self?.query() }
         root.onDragEnd = { [weak self] in self?.dragEnded() }
         let views: [NSView] = [dot, status, timer, close, devLabel["mic"]!, meter["mic"]!, devLabel["call"]!,
-                               meter["call"]!, chips, entry, pauseBtn, stopBtn, line]
+                               meter["call"]!, chips, entry, pauseBtn, stopBtn, line, discard]
         for v in views {
             root.addSubview(v)
         }
@@ -446,8 +486,14 @@ final class Widget: NSObject, NSTextFieldDelegate {
         let text = l.first as? String ?? ""
         lineKind = l.count > 1 ? (l[1] as? String ?? "") : ""
         let link = lineKind.hasPrefix("discard")
-        line.text = text
-        line.color = lineKind == "warn" ? pal.amb : link ? pal.acc : pal.muted
+        // Discard is a trash icon (his feedback, 4 Dec): first click arms it ("Click again to discard"
+        // beside it, in the stop colour), the second discards. Other lines are text, as before.
+        discard.isHidden = !link
+        discard.fg = lineKind == "discard_armed" ? pal.stop : pal.muted
+        discard.needsDisplay = true
+        line.frame = link ? NSRect(x: 30, y: 97, width: 200, height: 14) : NSRect(x: 10, y: 97, width: 220, height: 14)
+        line.text = link ? (lineKind == "discard_armed" ? text : "") : text
+        line.color = lineKind == "warn" ? pal.amb : lineKind == "discard_armed" ? pal.stop : pal.muted
         line.textFont = font(11, bold: lineKind == "warn" || lineKind == "discard_armed")
         line.onClick = link ? { [weak self] in self?.send?(["t": "click", "what": "discard"]) } : nil
     }
