@@ -1,6 +1,6 @@
 /* Even-odd bars, looping. Self-contained: no dependencies, data inline.
  *
- * 24 bars in three directions; each pixel is coral where an odd number of bars
+ * 24 bars in three directions; each point is coral where an odd number of bars
  * cover it, teal where even, cream where none. 22 bars show at a time. Every
  * second (at speed 1) a random bar is erased in the direction it was drawn and a
  * different missing bar draws itself in, for ever.
@@ -14,7 +14,7 @@
  *   data-pause-button="0" leave out the pause button
  * Or from script: EvenOddLoop.mount(element, { speed: 0.2, pauseButton: true }).
  * Stops drawing while off screen; shows a still frame if the visitor prefers
- * reduced motion. Source: ~/projects/alg-art (hueclock.py, seed 3, light).
+ * reduced motion. Source: an algorithmic-art script (hueclock.py, seed 3, light).
  */
 (function () {
   const W = 1600, H = 900, KEEP = 22, SWAP_SECONDS = 1, DRAW_SECONDS = 1.8;

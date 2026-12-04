@@ -1,10 +1,9 @@
 """On-device dictation for the Mac: nothing leaves the laptop.
 
-Chosen by a benchmark on a MacBook Air (M5, 16 GB, 30 Nov
-2026, ~/projects/stt-bench/docs/2026-11-30-recommendation.md):
+Chosen by a benchmark on a MacBook Air (M5, 16 GB, 30 Nov 2026):
 
   transcription  NVIDIA Parakeet TDT 0.6B v2 through parakeet-mlx, about
-                 0.3 s per note, as accurate as Groq's Whisper on his voice
+                 0.3 s per note, as accurate as Groq's Whisper in that test
   cleanup        Qwen3.5 2B (4-bit, mlx-lm), about 1.4 s per note, with the
                  speech service's own cleanup prompt (cleanup_prompt.json,
                  exported from the service by tools/export_cleanup_prompt.mjs)

@@ -42,11 +42,11 @@ fi
 
 cd "$REPO"
 if ! command -v ffmpeg >/dev/null && [ ! -x /opt/homebrew/bin/ffmpeg ] && [ ! -x /usr/local/bin/ffmpeg ]; then
-  echo "note: ffmpeg isn't installed. Server dictation works without it; the On-device (private)"
-  echo "      mode needs it. Install it with: brew install ffmpeg"
+  echo "note: ffmpeg isn't installed. Server dictation works without it; Private (on this Mac)"
+  echo "      needs it. Install it with: brew install ffmpeg"
 fi
 echo "1/4 Python environment (uv sync) in $REPO"
-run "$UV" sync --quiet
+run "$UV" sync --quiet --python '>=3.11'    # Private (on this Mac) needs MLX, which needs 3.11+
 
 echo "2/4 build $APP"
 if [ "$DRY" = 1 ]; then

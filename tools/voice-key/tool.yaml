@@ -2,8 +2,6 @@ title: Voice Key
 order: 1
 summary: Dictate on your phone, PC or Mac. Tap or press a key, speak, and cleaned-up text lands where you were typing, in about half a second.
 code: true
-art: demo/art.webp
-art_title: Even-odd bars (light)
 animation:
   script: demo/evenodd-loop.js
   attr: data-evenodd-loop
@@ -53,8 +51,3 @@ media:
     caption: Where the audio goes. The phone saves it and sends it to your server, Whisper turns it into words, a small model adds punctuation without rewording, and the text comes back. The server's part takes about half a second.
 brief: demo/voice-key-brief.md
 llms: demo/llms.txt
-links:
-  - label: How it works, step by step, and how my devices talk to one server
-    href: demo/how-it-works/
-  - label: "Meeting recorder: muesli"
-    href: ../muesli/

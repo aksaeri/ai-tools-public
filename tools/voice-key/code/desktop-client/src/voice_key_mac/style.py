@@ -1,5 +1,5 @@
-"""Mac design tokens shared with muesli (agreed 4 Dec 2026,
-~/projects/muesli/docs/design/2026-12-04-shared-mac-design.md).
+"""Mac design tokens shared with muesli, the meeting recorder (agreed 4 Dec
+2026 in a shared design note: menus, colours, corners, timer).
 
 The recording window keeps the base colours it shares with Windows
 (voice_key_win.overlay), but on the Mac the recording dot is system red, and

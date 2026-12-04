@@ -12,7 +12,7 @@ dependencies = [
     "pyobjc-framework-Cocoa>=10.3; sys_platform == 'darwin'",  # menu bar + recording window (mac spike)
     "quickmachotkey>=2025.7.28; sys_platform == 'darwin'",     # Ctrl+Shift+; without Accessibility permission
     "pyobjc-framework-UserNotifications>=10.3; sys_platform == 'darwin'",  # notifications as Voice Key
-    "parakeet-mlx>=0.3; sys_platform == 'darwin' and python_version >= '3.11'",          # on-device mode: transcription (stt-bench, 30 Nov)
+    "parakeet-mlx>=0.3; sys_platform == 'darwin' and python_version >= '3.11'",          # on-device mode: transcription (benchmarked 30 Nov)
     "mlx-lm>=0.32.2; sys_platform == 'darwin' and python_version >= '3.11'",             # on-device mode: cleanup with Qwen3.5 2B
 ]
 

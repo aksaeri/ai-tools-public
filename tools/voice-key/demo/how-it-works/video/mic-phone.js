@@ -1,4 +1,4 @@
-// MicPhone: an Android phone (Pixel-like, light theme) running a chat app,
+// MicPhone: an Android phone (a generic modern one, light theme) running a chat app,
 // with Gboard up and Voice Key's floating mic over it. Shared by clip-mic.html,
 // clip-flow.html and the page's state explorer, so they all show one artwork.
 //
