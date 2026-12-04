@@ -22,7 +22,7 @@ where:
     needs:
       - Windows 10 or 11
     notes:
-      - A hotkey starts and stops recording. The cleaned-up text goes on the clipboard.
+      - A hotkey starts and stops recording. The cleaned-up text goes on the clipboard, and the menu keeps your last five dictations in case a paste goes astray.
   - label: Mac
     needs:
       - macOS 13 or later, with Apple's command line tools and uv
