@@ -20,18 +20,19 @@ Claude writes a prompt, runs the script, and looks at the result before showing 
 ## Decisions worth keeping
 
 1. **A routing table at the top.** Diagrams, charts and flowcharts go to SVG or HTML, and video goes to a separate skill. Without the table, Claude sends everything to the image model.
-2. **The cheapest model by default.** A 1K draft costs about 3 cents. Claude moves up to the better models for a final version, a larger size, a hard composition or legible text in the image, and says which model it used so you can redo it at another level.
+2. **A good, cheap model by default.** Nano Banana 3 at 1K costs about 4 cents, follows the prompt closely and goes up to 8K. Claude drops to the lite model for large batches, moves up to pro for photorealism or legible text in the image, and says which model it used so you can redo it at another level.
 3. **No built-in style.** The prompt goes to the model as written. For a series that must match, Claude writes one style directive and passes it unchanged to every call.
 4. **Reference images.** Pass a picture to edit it, to keep a character the same across a series, or to combine several images.
-5. **Fail before paying.** A size or aspect ratio the chosen model can't make fails at once, with a message naming the model to use.
-6. **Look before showing.** Claude reads the saved image before handing it over.
-7. **Log every call**, failures included, with the cost worked out from the API's token counts and Google's list prices.
+5. **Transparent backgrounds on request.** `--transparent` returns a PNG with no background, for stickers, icons and cut-out objects.
+6. **Fail before paying.** A size or aspect ratio the chosen model can't make fails at once, with a message naming the model to use.
+7. **Look before showing.** Claude reads the saved image before handing it over.
+8. **Log every call**, failures included, with the cost worked out from the API's token counts and Google's list prices.
 
 ## What you need
 
 - Node 18 or later.
 - A Gemini API key, `GEMINI_API_KEY`.
-- About 3 cents an image on the default model.
+- About 4 cents an image on the default model.
 - Tested on Linux only, not on Windows or macOS.
 
 ## Reference code
