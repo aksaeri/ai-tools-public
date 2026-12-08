@@ -12,13 +12,13 @@ const VALID_ASPECTS = new Set([
   "1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9",
   "4:1", "1:4", "1:8", "8:1",
 ]);
-const VALID_SIZES = new Set(["512", "1K", "2K", "4K"]);
+const VALID_SIZES = new Set(["512", "1K", "2K", "4K", "8K"]);
 const DEFAULT_ASPECT = "4:3";
 const DEFAULT_SIZE = "1K";
 
 // Reference images (--ref): sent inline with the prompt, so the model can edit a
 // picture or keep a character or style across a series. Limits from the
-// image-generation docs (checked 2026-11-10): flash and pro take 14 images
+// image-generation docs (checked 2026-11-10, 2026-12-09): flash and pro take 14 images
 // per call; the docs give no number for lite and say it is not tuned for
 // several. An inline request tops out near 20 MB, and base64 adds a third.
 const MAX_REFS = 14;
@@ -34,19 +34,24 @@ const FETCH_TIMEOUT_MS = 240_000;
 // Image-model tiers (see https://ai.google.dev/gemini-api/docs/models).
 // Keyed by short tier name; each maps to the stable (GA) model id.
 // sizes/aspects: what the model accepts, from the image-generation docs
-// (checked 2026-10-26). Omitted = anything in VALID_SIZES / VALID_ASPECTS.
+// (checked 2026-10-26; flash 2026-12-09). Omitted = anything in VALID_SIZES / VALID_ASPECTS.
+// transparent: can return a PNG with a transparent background (--transparent).
+// flash was Nano Banana 2 (gemini-3.1-flash-image, deprecated by Google on
+// 2026-10-06) until 2026-12-09; that id still works with --model.
 const MODELS = {
   lite: {
     id: "gemini-3.1-flash-lite-image",
     label: "Nano Banana 2 Lite",
-    tier: "cheapest default — fast, 1K only; drafts, avatars, batches",
+    tier: "cheapest — fast, 1K only; batches and drafts",
     sizes: new Set(["1K"]),
     aspects: new Set(["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]),
   },
   flash: {
-    id: "gemini-3.1-flash-image",
-    label: "Nano Banana 2",
-    tier: "balanced — good quality, 512 to 4K",
+    id: "gemini-nano-banana-3",
+    label: "Nano Banana 3",
+    tier: "default — good quality, 1K to 8K, transparent backgrounds",
+    sizes: new Set(["1K", "2K", "4K", "8K"]),
+    transparent: true,
   },
   pro: {
     id: "gemini-3-pro-image",
@@ -55,13 +60,15 @@ const MODELS = {
     sizes: new Set(["1K", "2K", "4K"]),
   },
 };
-const DEFAULT_MODEL = "lite";
+const DEFAULT_MODEL = "flash";
 
 // USD per 1M tokens, from https://ai.google.dev/gemini-api/docs/pricing
-// (standard tier, checked 2026-10-26, unchanged since 2026-09-19). Update
-// when Google changes rates. Thinking tokens bill at the text-output rate.
-const PRICES_CHECKED = "2026-10-26";
+// (standard tier, checked 2026-12-09). Update when Google changes rates.
+// Thinking tokens bill at the text-output rate (Nano Banana 3 thinks: about
+// 600 to 1,100 tokens a call, about half a cent).
+const PRICES_CHECKED = "2026-12-09";
 const PRICES = {
+  "gemini-nano-banana-3": { input: 1.5, text_out: 7.5, image_out: 30 },
   "gemini-3.1-flash-lite-image": { input: 0.25, text_out: 1.5, image_out: 30 },
   "gemini-3.1-flash-image": { input: 0.5, text_out: 3, image_out: 60 },
   "gemini-3-pro-image": { input: 2, text_out: 12, image_out: 120 },
@@ -126,12 +133,18 @@ function resolveModel(value) {
 }
 
 // Reject size/aspect combinations the model can't make, before paying for a call.
-function checkModelSupports(modelInfo, aspect, size) {
+function checkModelSupports(modelInfo, aspect, size, transparent = false) {
+  // A known tier without transparency is refused; an id passed through is tried.
+  if (transparent && modelInfo.sizes && !modelInfo.transparent) {
+    throw new Error(
+      `${modelInfo.label} (${modelInfo.id}) can't make a transparent background. Use --model flash (Nano Banana 3).`
+    );
+  }
   if (modelInfo.sizes && !modelInfo.sizes.has(size)) {
     throw new Error(
       `${modelInfo.label} (${modelInfo.id}) does not support size "${size}". ` +
       `It supports: ${[...modelInfo.sizes].join(", ")}. ` +
-      `For other sizes use --model flash (512 to 4K) or --model pro (1K to 4K).`
+      `For other sizes use --model flash (1K to 8K), --model pro (1K to 4K) or --model lite (1K).`
     );
   }
   if (aspect !== "auto" && modelInfo.aspects && !modelInfo.aspects.has(aspect)) {
@@ -177,6 +190,7 @@ function parseArgs(argv) {
   let style = ""; // "" = no style prefix (default), "..." = custom style
   let model = null; // null = DEFAULT_MODEL; else tier keyword or full model id
   let tag = null; // free-text label for the usage log, e.g. "my-project/run-3"
+  let transparent = false; // true = PNG with a transparent background
 
   const positional = [];
   for (let i = 0; i < args.length; i++) {
@@ -190,6 +204,8 @@ function parseArgs(argv) {
       style = "";
     } else if ((args[i] === "--model" || args[i] === "--tier") && i + 1 < args.length) {
       model = args[++i];
+    } else if (args[i] === "--transparent") {
+      transparent = true;
     } else if (args[i] === "--tag" && i + 1 < args.length) {
       tag = args[++i];
     } else if ((args[i] === "--ref" || args[i] === "--image") && i + 1 < args.length) {
@@ -202,7 +218,7 @@ function parseArgs(argv) {
   const prompt = positional.join(" ").trim();
   if (!prompt) {
     throw new Error(
-      'No prompt provided.\nUsage: node generate.js "description" [--model lite|flash|pro] [--aspect 4:3] [--size 1K] [--style "style directive"] [--ref image.png ...] [--tag label]'
+      'No prompt provided.\nUsage: node generate.js "description" [--model lite|flash|pro] [--aspect 4:3] [--size 1K] [--style "style directive"] [--ref image.png ...] [--transparent] [--tag label]'
     );
   }
   // With a reference image and no --aspect, the output follows the image's shape.
@@ -218,7 +234,7 @@ function parseArgs(argv) {
     );
   }
 
-  return { prompt, aspect, size, style, model, tag, refs };
+  return { prompt, aspect, size, style, model, tag, refs, transparent };
 }
 
 // Read --ref files into inlineData parts. Throws on a missing file, an
@@ -266,15 +282,16 @@ let failureLog = null;
 let failureLogged = false;
 
 async function main() {
-  const { prompt, aspect, size, style, model, tag, refs } = parseArgs(process.argv);
+  const { prompt, aspect, size, style, model, tag, refs, transparent } = parseArgs(process.argv);
   const modelInfo = resolveModel(model);
   // The fields other writers of this log use for a failed call.
   failureLog = {
     ts: new Date().toISOString(), model: modelInfo.id, aspect, size, tag,
     cwd: process.cwd(), tokens: null, cost_usd: null, success: false, image_path: null,
     ...(refs.length ? { refs: refs.length } : {}),
+    ...(transparent ? { transparent: true } : {}),
   };
-  checkModelSupports(modelInfo, aspect, size);
+  checkModelSupports(modelInfo, aspect, size, transparent);
   const refParts = loadRefs(refs);
   const apiKey = loadApiKey();
 
@@ -297,6 +314,7 @@ async function main() {
       imageConfig: {
         ...(aspect === "auto" ? {} : { aspectRatio: aspect }),
         imageSize: size,
+        ...(transparent ? { background: "transparent" } : {}),
       },
     },
   };
@@ -337,6 +355,7 @@ async function main() {
     ts: new Date().toISOString(), model: modelInfo.id, aspect, size, tag,
     cwd: process.cwd(), tokens, cost_usd, usage_raw: data.usageMetadata || null,
     ...(refs.length ? { refs: refs.length } : {}),
+    ...(transparent ? { transparent: true } : {}),
   };
 
   // Check for safety / block reasons
@@ -402,6 +421,7 @@ async function main() {
     timestamp,
     tag,
     refs: refs.map((r) => path.resolve(r)),
+    ...(transparent ? { transparent: true } : {}),
     usage: tokens,
     cost_usd,
     cost_basis,

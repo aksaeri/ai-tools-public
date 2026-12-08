@@ -1,5 +1,12 @@
 # generate-image changelog
 
+## 2026-12-09
+
+- **`flash` is now Nano Banana 3 (`gemini-nano-banana-3`), and it is the default.** In a side-by-side test it followed prompts more closely than `lite`. At 1K it costs about 4 cents against `lite`'s 3.4 (its thinking adds about half a cent), and it takes about 14 seconds against 7. At 2K and 4K it costs about half what the old `flash` did. Google deprecated the old `flash` (`gemini-3.1-flash-image`) on 6 Oct; it still works by its full id, and it is the only model that makes `512`.
+- **`--transparent`** returns a PNG with a transparent background (Nano Banana 3 only). The success JSON and the usage log gain `transparent: true` on such calls.
+- **`--size 8K`** on `flash`.
+- **`lite` and `pro` are unchanged**, and so is everything a caller passing `--model lite` or `--model pro` gets.
+
 ## 2026-11-10
 
 Additions only. Nothing existing changed, so callers need do nothing.
