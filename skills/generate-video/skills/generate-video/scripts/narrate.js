@@ -12,8 +12,14 @@
 // Writes audio/01.wav, 02.wav, ..., audio/narration.json and audio/narration.js
 // (window.NARRATION = [{ id, text, file, start, duration, end, words }, ...]).
 // Lines whose text, voice and style have not changed are not generated again,
+// even when they have moved (a cut or added line renumbers the ones after it),
 // unless named with --redo (each take sounds a little different, so a line the
-// speech check flagged is worth one more try).
+// speech check flagged is worth one more try). Sound for lines no longer in the
+// script is kept in audio/spare/, so a line that comes back costs nothing.
+//
+// Also writes captions.vtt and captions.srt (see captions.js). A JSON script
+// line can give a "caption" to show instead of its text, for words written to
+// be spoken ("A I") that should read differently.
 //
 // Each line's sound file has the silence at its ends trimmed (so a line starts
 // when its timeline says) and is brought to the same loudness, -20 LUFS (the
@@ -32,6 +38,8 @@ import { spawnSync } from "node:child_process";
 
 import { loadKey, logUsage, round, fetchJson, sleep } from "./lib/common.js";
 import { measure } from "./lib/mix.js";
+import { displayForm } from "./lib/captions.js";
+import { writeCaptions } from "./captions.js";
 
 const USAGE =
   'Usage: node narrate.js script.txt --out-dir audio [--voice pool|Walnut|Kore] [--style "calm, warm"] [--model flash|lite] ' +
@@ -114,7 +122,10 @@ export function parseScript(raw, isJson) {
     for (const item of arr) {
       const o = typeof item === "string" ? { text: item } : item;
       if (!o.text || !String(o.text).trim()) continue;
-      lines.push({ id: o.id ?? null, text: String(o.text).trim(), style: o.style ?? null, pause: Number(o.pause) || 0 });
+      lines.push({
+        id: o.id ?? null, text: String(o.text).trim(), style: o.style ?? null, pause: Number(o.pause) || 0,
+        ...(o.caption && String(o.caption).trim() ? { caption: String(o.caption).trim() } : {}),
+      });
     }
   } else {
     let pause = 0;
@@ -172,7 +183,7 @@ export function timeline(lines, start, gap) {
     const s = round(t, 3);
     t += l.duration;
     return {
-      id: l.id, text: l.text, file: l.file, start: s, duration: round(l.duration, 3), end: round(t, 3),
+      id: l.id, text: l.text, ...(l.caption ? { caption: l.caption } : {}), file: l.file, start: s, duration: round(l.duration, 3), end: round(t, 3),
       ...(l.words ? { words: l.words } : {}),
     };
   });
@@ -253,11 +264,23 @@ async function hearWords(file, text, key) {
     );
   };
   const [timed, plain] = await Promise.all([call(true), call(false)]);
-  return { heard: timed.words || [], heardText: (plain.text || "").trim() };
+  let heard = timed.words || [], calls = 2;
+  // Now and then every word comes back at 0 s. Asking again usually fixes it.
+  for (let n = 0; n < 2 && badTimes(heard); n++) {
+    heard = (await call(true)).words || [];
+    calls++;
+  }
+  return { heard, heardText: (plain.text || "").trim(), calls, badTimes: badTimes(heard) };
+}
+
+// True when most word times are missing or 0 s: a transcription that failed quietly.
+export function badTimes(heard) {
+  if (heard.length < 3) return false;
+  return heard.filter((h) => !(h.start > 0)).length > heard.length / 2;
 }
 
 // "trim-level-1" names the finishing step below; changing it re-makes every line.
-const lineKey = (l, a) => crypto.createHash("sha256").update(JSON.stringify([l.text, l.style ?? a.style, a.voice, MODELS[a.model].id, "trim-level-1"])).digest("hex").slice(0, 16);
+export const lineKey = (l, a) => crypto.createHash("sha256").update(JSON.stringify([l.text, l.style ?? a.style, a.voice, MODELS[a.model].id, "trim-level-1"])).digest("hex").slice(0, 16);
 
 const VOICE_LUFS = -20;
 const KEEP_SILENCE = 0.05; // seconds left at each end, so words don't start or stop abruptly
@@ -294,6 +317,12 @@ function price(model, usage) {
     cost_usd: round((k * (tokens.input * model.input + tokens.audio_out * model.audio_out)) / 1e6),
     cost_basis: `API usageMetadata x list price (${PRICES_CHECKED}${k === 2 ? ", doubled from 2027-01-01 as announced" : ""})`,
   };
+}
+
+// The timeline as the page sees it: each line also carries the words to show
+// on screen (its caption, or its text in reading form, without speech tags).
+export function forPage(timed) {
+  return timed.map((t) => ({ ...t, caption: t.caption ?? displayForm(t.text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()) }));
 }
 
 async function speak(line, a, key) {
@@ -333,42 +362,117 @@ async function speak(line, a, key) {
   return { wav, ...priced };
 }
 
+const SPARE = "spare";
+
+// Sound already made, by line key: every line of the last run whose file is
+// still there, and everything kept in spare/. -> Map(key -> { file, words })
+export function soundByKey(prevLines, outDir) {
+  const have = new Map();
+  const spareDir = path.join(outDir, SPARE);
+  if (fs.existsSync(spareDir)) {
+    for (const f of fs.readdirSync(spareDir)) {
+      if (!f.endsWith(".wav")) continue;
+      const key = f.slice(0, -4);
+      let words = null;
+      try { words = JSON.parse(fs.readFileSync(path.join(spareDir, `${key}.json`), "utf-8")).words ?? null; } catch { /* no word times kept */ }
+      have.set(key, { file: path.join(spareDir, f), words });
+    }
+  }
+  for (const l of prevLines) {
+    const file = path.join(outDir, l.file || "");
+    if (l.key && l.file && fs.existsSync(file)) have.set(l.key, { file, words: l.words ?? null });
+  }
+  return have;
+}
+
+// Decide, for each line, whether its sound is already in place (cached), can be
+// copied from another position or from spare/ (reuse), or must be made.
+export function planLines(lines, a, prev, outDir) {
+  const old = Object.fromEntries((prev.lines || []).map((l) => [l.id, l]));
+  const have = soundByKey(prev.lines || [], outDir);
+  for (const l of lines) {
+    l.key = lineKey(l, a);
+    l.file = `${l.id}.wav`;
+    const redo = a.redo.includes(l.id);
+    l.cached = !redo && old[l.id]?.key === l.key && fs.existsSync(path.join(outDir, l.file));
+    l.reuse = !redo && !l.cached && have.has(l.key) ? have.get(l.key) : null;
+  }
+  return old;
+}
+
+// Before anything is overwritten: copy each old sound file that is not staying
+// where it is into spare/ (named by its key), then copy reused sound into place.
+export function stageReuse(lines, prev, outDir) {
+  const spareDir = path.join(outDir, SPARE);
+  const staying = new Set(lines.filter((l) => l.cached).map((l) => l.file));
+  for (const o of prev.lines || []) {
+    const src = path.join(outDir, o.file || "");
+    if (!o.key || !o.file || staying.has(o.file) || !fs.existsSync(src)) continue;
+    const dst = path.join(spareDir, `${o.key}.wav`);
+    if (fs.existsSync(dst)) continue;
+    fs.mkdirSync(spareDir, { recursive: true });
+    fs.copyFileSync(src, dst);
+    fs.writeFileSync(path.join(spareDir, `${o.key}.json`), JSON.stringify({ text: o.text, words: o.words ?? null }) + "\n", "utf-8");
+  }
+  for (const l of lines) {
+    if (!l.reuse) continue;
+    const spare = path.join(spareDir, `${l.key}.wav`);
+    fs.copyFileSync(fs.existsSync(spare) ? spare : l.reuse.file, path.join(outDir, l.file));
+    if (l.reuse.words) l.words = l.reuse.words;
+  }
+}
+
+// After a run: sound that is back in use no longer needs a spare copy, and the
+// numbered files of lines no longer in the script go (stageReuse kept a copy in spare/).
+function pruneSpare(lines, prev, outDir) {
+  for (const l of lines) {
+    if (l.failed) continue;
+    for (const ext of [".wav", ".json"]) fs.rmSync(path.join(outDir, SPARE, l.key + ext), { force: true });
+  }
+  const inUse = new Set(lines.map((l) => l.file));
+  const placed = new Set(lines.filter((l) => !l.failed).map((l) => l.key));
+  for (const o of prev.lines || []) {
+    if (!o.file || !o.key || inUse.has(o.file) || o.file.includes("/") || o.file.includes("\\")) continue;
+    // Safe to remove only when the sound lives on: in a line of this run, or in spare/.
+    if (placed.has(o.key) || fs.existsSync(path.join(outDir, SPARE, `${o.key}.wav`))) fs.rmSync(path.join(outDir, o.file), { force: true });
+  }
+  try { fs.rmdirSync(path.join(outDir, SPARE)); } catch { /* not empty, or not there */ }
+}
+
 async function main() {
   const a = parseArgs(process.argv);
   if (!fs.existsSync(a.script)) throw new Error(`Script not found: ${a.script}`);
   const lines = parseScript(fs.readFileSync(a.script, "utf-8"), /\.json$/i.test(a.script));
   const outDir = path.resolve(a.outDir);
   const manifestPath = path.join(outDir, "narration.json");
-  let old = {}, prev = {};
+  let prev = {};
   if (fs.existsSync(manifestPath)) {
-    try {
-      prev = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
-      for (const l of prev.lines || []) old[l.id] = l;
-    } catch { old = {}; prev = {}; }
+    try { prev = JSON.parse(fs.readFileSync(manifestPath, "utf-8")); } catch { prev = {}; }
   }
   const picked = pickVoice(a.voice, loadPool(), prev);
   a.voice = picked.voice;
-  for (const l of lines) {
-    l.key = lineKey(l, a);
-    l.file = `${l.id}.wav`;
-    l.cached = old[l.id]?.key === l.key && fs.existsSync(path.join(outDir, l.file)) && !a.redo.includes(l.id);
-  }
   const unknown = a.redo.filter((id) => !lines.some((l) => l.id === id));
   if (unknown.length) throw new Error(`--redo names no such line: ${unknown.join(", ")}. Lines are ${lines.map((l) => l.id).join(", ")}.`);
-  const todo = lines.filter((l) => !l.cached);
+  const old = planLines(lines, a, prev, outDir);
+  const todo = lines.filter((l) => !l.cached && !l.reuse);
+  const moved = lines.filter((l) => l.reuse).length;
 
   if (a.dryRun) {
     const chars = todo.reduce((s, l) => s + l.text.length, 0);
     // About 15 characters a second of speech, 25 audio tokens a second.
     const estimate = round((chars / 15) * 25 * MODELS[a.model].audio_out / 1e6, 4);
     console.log(JSON.stringify({
-      dry_run: true, model: MODELS[a.model].id, voice: a.voice, voice_name: picked.name, voice_how: picked.how, lines: lines.length, to_generate: todo.length,
-      unchanged: lines.length - todo.length, estimated_cost_usd: estimate, estimated_seconds: Math.round(chars / 15),
+      dry_run: true, model: MODELS[a.model].id,
+      // A new folder's voice is drawn when it really runs; naming one here would be wrong.
+      ...(picked.how.startsWith("picked at random") ? { voice: null, voice_name: null, voice_how: "picked at random from the pool when it runs" } : { voice: a.voice, voice_name: picked.name, voice_how: picked.how }),
+      lines: lines.length, to_generate: todo.length,
+      unchanged: lines.length - todo.length - moved, moved, estimated_cost_usd: estimate, estimated_seconds: Math.round(chars / 15),
     }, null, 2));
     return;
   }
 
   fs.mkdirSync(outDir, { recursive: true });
+  stageReuse(lines, prev, outDir);
   const key = todo.length ? loadKey("GEMINI_API_KEY") : null;
   let cost = 0;
   let finished = true; // false when ffmpeg is missing and lines were left untrimmed
@@ -408,27 +512,31 @@ async function main() {
   // Word times, and a check that the voice said what the script says.
   let wordsNote = null;
   const misheard = [];
+  const estimated = []; // lines whose word times are spread evenly, not heard
   if (a.words) {
     let groq = null;
     try { groq = loadKey("GROQ_API_KEY"); } catch { wordsNote = "No GROQ_API_KEY, so word times were skipped: n03:word times won't work, only n03 and n03.end."; }
     if (groq) {
       // A failed line still has its previous sound file, so its previous word times still fit.
+      // A moved line brought its word times with it (stageReuse).
       const keep = (l) => (l.cached || l.failed) && old[l.id]?.words;
-      const pending = lines.filter((l) => !keep(l) && !l.failed);
       for (const l of lines) if (keep(l)) l.words = old[l.id].words;
+      const pending = lines.filter((l) => !l.words && !l.failed);
       const q = [...pending];
       const errors = [];
       await Promise.all(Array.from({ length: Math.min(PARALLEL, q.length) }, async () => {
         for (let l = q.shift(); l; l = q.shift()) {
           const base = { ts: new Date().toISOString(), kind: "narrate-words", model: WHISPER.id, tag: a.tag, cwd: process.cwd() };
           try {
-            const { heard, heardText } = await hearWords(path.join(outDir, l.file), l.text, groq);
-            const al = alignWords(l.text, heard, l.duration);
+            const { heard, heardText, calls, badTimes: bad } = await hearWords(path.join(outDir, l.file), l.text, groq);
+            // Word times that stayed at 0 s after retries: spread the words evenly instead.
+            const al = alignWords(l.text, bad ? [] : heard, l.duration);
+            if (bad) estimated.push(l.id);
             l.words = al.words;
             const missing = notHeard(l.text, heardText);
             if (missing.length) misheard.push({ id: l.id, script: l.text, heard: heardText, not_heard: missing });
             l.heard = heardText;
-            const c = round(2 * (Math.max(WHISPER.minSeconds, l.duration) / 3600) * WHISPER.usdPerHour);
+            const c = round(calls * (Math.max(WHISPER.minSeconds, l.duration) / 3600) * WHISPER.usdPerHour);
             cost += c;
             logUsage({ ...base, tokens: null, cost_usd: c, success: true, audio_path: path.join(outDir, l.file) });
           } catch (err) {
@@ -450,17 +558,21 @@ async function main() {
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf-8");
   fs.writeFileSync(
     path.join(outDir, "narration.js"),
-    `// Written by narrate.js. Do not edit: change the script and run narrate.js again.\nwindow.NARRATION = ${JSON.stringify(timed, null, 2)};\nwindow.NARRATION_END = ${round(total, 3)};\n`,
+    `// Written by narrate.js. Do not edit: change the script and run narrate.js again.\nwindow.NARRATION = ${JSON.stringify(forPage(timed), null, 2)};\nwindow.NARRATION_END = ${round(total, 3)};\n`,
     "utf-8"
   );
+  const captions = writeCaptions(timed, outDir);
+  pruneSpare(lines, prev, outDir);
   if (failures.length) {
     // The timeline above matches the sound files on disk; failed lines still hold their previous sound.
     throw new Error(`${failures.length} of ${todo.length} lines failed: ${failures.slice(0, 3).map((m) => m.replace(/\.+$/, "")).join(" | ")}. ${again}`);
   }
   console.log(JSON.stringify({
-    success: true, out_dir: outDir, lines: timed.length, generated: todo.length, unchanged: lines.length - todo.length,
-    narration_ends_at: round(total, 3), cost_usd: round(cost), voice: a.voice, voice_name: picked.name, voice_how: picked.how, model: MODELS[a.model].id,
+    success: true, out_dir: outDir, lines: timed.length, generated: todo.length, unchanged: lines.length - todo.length - moved,
+    moved, narration_ends_at: round(total, 3), cost_usd: round(cost), voice: a.voice, voice_name: picked.name, voice_how: picked.how, model: MODELS[a.model].id,
     word_times: lines.every((l) => l.words) ? "yes" : (wordsNote || "skipped (--no-words)"),
+    ...(estimated.length ? { word_times_estimated: { lines: estimated, why: "the transcription gave no word times after three tries, so these lines' words are spaced evenly. Run with --redo for them, or tie pictures to the line, not its words." } } : {}),
+    captions: [captions.vtt, captions.srt],
     ...(finished ? {} : { note: "ffmpeg was not found, so lines were not trimmed or levelled. Install ffmpeg and run again with --redo for each line." }),
     ...(misheard.length ? { check_these_lines: misheard } : {}),
     timeline: timed.map((t) => ({ id: t.id, start: t.start, end: t.end, text: t.text.length > 60 ? t.text.slice(0, 57) + "..." : t.text })),

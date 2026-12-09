@@ -8,6 +8,7 @@
 //   <p data-at="2.5" data-out="6">                         ... and loses it again at data-out
 //   <video src="clip.mp4" muted data-start="n04">         plays in step from that time
 //   <div id="captions"></div>                              shows each narration line while it is spoken
+//                                                          (for a separate caption file, narrate.js also writes captions.vtt)
 //
 // Times are seconds ("2.5"), or tied to the narration made by narrate.js:
 //   "n03"      when line 03 starts        "n03.end"    when it ends
@@ -81,16 +82,20 @@
     }
     const captions = document.getElementById("captions");
     for (const l of lines) {
-      // render.js reads these <audio data-start> elements to build the sound track.
-      const a = new Audio(l.file.includes("/") ? l.file : (root.dataset.audioDir || "audio") + "/" + l.file);
-      a.dataset.start = l.start;
-      a.dataset.role = "voice"; // tells render.js this is narration: music is lowered under it
-      a.preload = "auto";
-      document.body.append(a);
-      if (!window.__vt) at(l.start, () => a.play().catch(() => {}));
+      // A line with no file is timing only (a timeline made elsewhere, such as from a recorded take).
+      if (l.file) {
+        // render.js reads these <audio data-start> elements to build the sound track.
+        const a = new Audio(l.file.includes("/") ? l.file : (root.dataset.audioDir || "audio") + "/" + l.file);
+        a.dataset.start = l.start;
+        a.dataset.role = "voice"; // tells render.js this is narration: music is lowered under it
+        a.preload = "auto";
+        document.body.append(a);
+        if (!window.__vt) at(l.start, () => a.play().catch(() => {}));
+      }
       if (captions) {
-        at(l.start, () => { captions.textContent = l.text; captions.classList.add("in"); });
-        at(l.end + 0.15, () => { if (captions.textContent === l.text) captions.classList.remove("in"); });
+        const shown = l.caption || l.text; // narrate.js gives each line its words in reading form
+        at(l.start, () => { captions.textContent = shown; captions.classList.add("in"); });
+        at(l.end + 0.15, () => { if (captions.textContent === shown) captions.classList.remove("in"); });
       }
     }
   }

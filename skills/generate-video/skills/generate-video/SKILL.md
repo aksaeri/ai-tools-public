@@ -7,6 +7,9 @@ allowed-tools:
 - Bash(node ${CLAUDE_SKILL_DIR}/scripts/render.js *)
 - Bash(node ${CLAUDE_SKILL_DIR}/scripts/music.js *)
 - Bash(node ${CLAUDE_SKILL_DIR}/scripts/sfx.js *)
+- Bash(node ${CLAUDE_SKILL_DIR}/scripts/captions.js *)
+- Bash(node ${CLAUDE_SKILL_DIR}/scripts/preview.js *)
+- Bash(node ${CLAUDE_SKILL_DIR}/scripts/brand.js *)
 ---
 
 # generate-video
@@ -62,12 +65,13 @@ You write an HTML page that animates; `render.js` draws it frame by frame in hea
 
 1. **Brief.** Who watches, the one thing they should take away, length, shape (1920x1080, or 1080x1920 for a phone), voice or silent.
 2. **Storyboard and script.** Write `storyboard.md` and `script.txt` before any code. For a video over a minute, or one going to other people, show the user the storyboard first.
-3. **Start from the template.** `cp -r ${CLAUDE_SKILL_DIR}/assets/template my-video`
-4. **Narrate.** `node ${CLAUDE_SKILL_DIR}/scripts/narrate.js script.txt --out-dir audio --style "warm, clear, lively pace"` makes one sound file per line, trims and evens out each one, builds a timeline, and notes when each word is spoken. Time the pictures to it: `data-at="n03"` means "when line 3 starts", and `data-at="n03:fox"` means "when the word fox is spoken in line 3". If it reports `check_these_lines`, the voice may have said a word wrong: run it once more with `--redo 03` (each take differs), and if it is still flagged, rewrite the line or tell the user.
+3. **Start from the template.** `cp -r ${CLAUDE_SKILL_DIR}/assets/template my-video`. If the user has a brand profile (a JSON file of colours, fonts, caption style and logos), `node ${CLAUDE_SKILL_DIR}/scripts/brand.js profile.json --into my-video` brings it in (see "The look" in `references/composing.md`).
+4. **Narrate.** `node ${CLAUDE_SKILL_DIR}/scripts/narrate.js script.txt --out-dir audio --style "warm, clear, lively pace"` makes one sound file per line, trims and evens out each one, builds a timeline, and notes when each word is spoken. Time the pictures to it: `data-at="n03"` means "when line 3 starts", and `data-at="n03:fox"` means "when the word fox is spoken in line 3". If it reports `check_these_lines`, the voice may have said a word wrong: run it once more with `--redo 03` (each take differs), and if it is still flagged, rewrite the line or tell the user. It also writes `audio/captions.vtt` and `audio/captions.srt` for a player to show. Cutting, adding or reordering lines costs nothing for the lines that stay: their sound moves with them. Their numbers change, though, so update the page's `n04`-style references after a cut (`--check` reports any that point at no line, but not one that now points at the wrong line), or use a JSON script with your own ids, which never move (see `references/composing.md`).
 5. **Build** the page: your own look, one idea per scene.
 6. **Check, look, fix. Repeat.** You can't watch the video, so:
    - `node ${CLAUDE_SKILL_DIR}/scripts/render.js comp.html --check` finds text that is cut off, overlapping, partly hidden behind a picture, too small, or gone too fast to read.
    - `... --sheet every=1 --out out/sheet.jpg` makes a contact sheet. Read it. `--strip 4.0:4.6` shows every frame of a moment; `--frame 7.2 --out out/f.png` one frame at full size.
+   - For the user to watch drafts without waiting for a render: `node ${CLAUDE_SKILL_DIR}/scripts/preview.js comp.html` (run it in the background; it serves until stopped and prints its address). They can play it with sound, drag through it, step frame by frame and save a frame as a PNG (into `frames/`, named by its time, so they can point at it; from a script, `curl -X POST "http://127.0.0.1:8790/frame?t=4.5"` does the same and returns the file's path). A saved frame is the composition alone, as `render.js --frame` draws it. `--circle x,y,d` marks where a picture-in-picture speaker will go. The preview draws `audio/captions.vtt` over the picture, as a player would, except when the page has its own `<div id="captions">` (the template does): then that checkbox starts off.
 7. **Render.** `node ${CLAUDE_SKILL_DIR}/scripts/render.js comp.html --out out/video.mp4` (run in the background for long videos: it draws 15 to 25 frames a second at 1080p, so a one-minute video takes about two minutes). Then make a contact sheet of the finished file, `... render.js out/video.mp4 --sheet every=2 --out out/final-sheet.jpg`, and look once more before handing it over.
 
 `render.js` reads size and length from the page: `<html data-width="1920" data-height="1080" data-fps="30" data-duration="24">`. Leave `data-duration` out when using the template and the video ends 1.5 seconds after the narration (`data-tail="2.5"` on the `<html>` tag changes that). `--from 4 --to 9` renders part of it. Output folders are created for you.

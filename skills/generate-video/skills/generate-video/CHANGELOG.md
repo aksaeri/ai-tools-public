@@ -1,5 +1,14 @@
 # generate-video changelog
 
+## 2026-12-09
+
+- **Moved lines keep their sound.** `narrate.js` matches sound to a line by its text, voice and style rather than its number, so cutting, adding or reordering lines no longer re-voices every line after the change. The result counts these as `moved`. Sound for lines no longer in the script is kept in `audio/spare/`, so a line that comes back costs nothing.
+- **Word times that come back empty are asked for again.** When the transcription gives most words a time of 0 s, `narrate.js` asks twice more; if that still fails, it spaces the words evenly and lists the line under `word_times_estimated`.
+- **Captions.** Every narration run writes `captions.vtt` and `captions.srt`: cues of at most two lines of 42 characters, split at the word times, with spoken spellings put back into reading form ("A I" to "AI", "twenty twenty-seven" to "2027"). A JSON script line can give its own `caption`. `scripts/captions.js` remakes them from any `narration.json`. The template's on-screen captions use the reading form too, and no longer show speech tags such as `<short pause>`.
+- **Live preview** (`scripts/preview.js`): a small local server that plays a composition in the browser on the render clock, with sound, a scrubber, frame stepping and a button that saves the current frame as a PNG named by its time. It can draw the caption file and a placeholder circle for a picture-in-picture speaker over the picture, and takes a script for a layer of your own.
+- **Brand profiles** (`scripts/brand.js`): turns a brand profile (JSON of colours, fonts, caption style, and a stylesheet, fonts and logos) into `brand/brand.css` for a composition, copies its files in, and prints its rules.
+- **Timing-only lines.** `stage.js` plays no sound for a narration line without a `file`, so a timeline made elsewhere (from a recorded take, say) can drive a composition.
+
 ## 2026-11-21
 
 - **Voices come from a pool.** `assets/voices.json` lists fourteen narration voices, chosen by ear in a blind test of 30 from Google's voice library (Australian, British, American, Irish, New Zealand, South African and Kenyan; eight women and six men), each with a short name. The default `--voice pool` picks one at random for a new output folder, in proportion to each voice's `weight` (how often the listener preferred it in paired comparisons), and the folder keeps it on later runs. `--voice Walnut` chooses one by name. Google's named voices and library ids still work. The result reports `voice_name` and `voice_how`. The old default, `en-au-storyteller-1`, is in the pool as Hollow, and folders narrated before this update keep their voice.
