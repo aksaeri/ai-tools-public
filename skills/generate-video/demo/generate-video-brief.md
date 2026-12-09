@@ -22,6 +22,7 @@ Claude picks a route first, and says which one it took.
 5. **scripts/narrate.js**: one sound file per script line, trimmed and evened out, with a timeline and the time each word is spoken.
 6. **scripts/render.js**: draws the page frame by frame on a controlled clock and encodes the mp4. It also checks the page and makes contact sheets.
 7. **scripts/music.js** and **scripts/sfx.js**: a generated music bed, and a small set of synthesised effects or a public-domain recording.
+8. **scripts/captions.js**, **scripts/preview.js** and **scripts/brand.js**: captions from the narration's word times (.vtt and .srt), a live preview in the browser on this computer only, and a brand's colours, fonts and logos turned into CSS for a composition.
 
 ## Decisions worth keeping
 
@@ -47,4 +48,5 @@ The published skill is the reference implementation: [generate-video on GitHub](
 - `references/composing.md` and `references/filming.md`: the craft of each route.
 - `scripts/render.js` with `scripts/lib/virtual-time.js` and `chrome.js`: the controlled clock and frame-by-frame rendering; `scripts/lib/check.js` finds unreadable text, and `scripts/lib/mix.js` balances voice, music and effects.
 - `scripts/narrate.js`, `music.js`, `sfx.js` and `film.js`: narration with word times, music, effects, and video-model clips.
+- `scripts/captions.js`, `preview.js` and `brand.js`: captions, a live preview server bound to this computer, and brand profiles as CSS.
 - `assets/template/`: the starting composition.
