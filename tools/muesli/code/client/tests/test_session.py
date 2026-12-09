@@ -32,7 +32,7 @@ def test_changes_bump_manifest_version(tmp_path):
     s.pause(110.0)
     assert s.paused
     s.resume(130.0)
-    s.add_person("petar-slavik", "Petar Slavik", 140.0)
+    s.add_person("hugo-lindqvist", "Hugo Lindqvist", 140.0)
     s.add_person(None, "Rob from Acme", 141.0)
     s.device_change("call", 150.0, "Headphones [Loopback]")
     s.stop("user", T + timedelta(minutes=25))

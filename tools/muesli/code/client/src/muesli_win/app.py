@@ -101,6 +101,7 @@ class MuesliApp:
         self.local_available = False   # the Mac sets this: it can transcribe on the machine itself
         self.local_next = False        # "Private next recording (on this Mac)": one recording, then off
         self.local_api = None          # the Mac's own server, for calls kept on the Mac
+        self.local_only = bool(cfg.get("local_only"))   # no home server: every call is kept on the Mac
         self.session: Session | None = None
         self.recorder = None
         self.widget_visible = False
@@ -126,8 +127,11 @@ class MuesliApp:
         self.spawn(self.uploader.step)
 
     def _refresh_people(self) -> None:
+        api = self.local_api if self.local_only else self.api     # local only: never the endpoint
+        if api is None:
+            return
         try:
-            self.people.update_from_server(self.api.people())
+            self.people.update_from_server(api.people())
         except Exception as err:
             self.logger.info("people list not refreshed (%s); using the cached one", err)
 
@@ -181,8 +185,8 @@ class MuesliApp:
             return
         self.session = Session.start(self.root, mic_device=info["mic_device"], call_device=info["call_device"],
                                      t0=info["t0"], started_at=self.wall(), client_version=__version__,
-                                     session_id=sid, dry_run=self.dry_run, local=self.local_next)
-        kept_here, self.local_next = self.local_next, False
+                                     session_id=sid, dry_run=self.dry_run, local=self.local_next or self.local_only)
+        kept_here, self.local_next = self.local_next or self.local_only, False
         self.recorder = rec
         self.bluetooth = bool(info.get("bluetooth"))
         now = self.clock()
@@ -204,8 +208,16 @@ class MuesliApp:
         if not kept_here:                  # a confidential call tells the remote server nothing, not even "now"
             self.spawn(self._refresh_people)
 
+    def local_ready(self) -> None:
+        """The Mac's own server answered: offer Private, and in local-only mode take the
+        name suggestions from it."""
+        self.local_available = True
+        if self.local_only:
+            self.spawn(self._refresh_people)
+        self.tray_update()
+
     def toggle_local_next(self) -> None:
-        if self.local_available and self.state == "idle":
+        if self.local_available and self.state == "idle" and not self.local_only:
             self.local_next = not self.local_next
             self.tray_update()
 
@@ -394,6 +406,9 @@ class MuesliApp:
             if api is None:
                 self.logger.warning("file as is %s: kept on this Mac but there's no local server", sid)
                 return
+        elif api is None:
+            self.logger.warning("file as is %s: no home server (local only)", sid)
+            return
 
         def go():
             try:
@@ -408,12 +423,13 @@ class MuesliApp:
         """Open a review link, but only one to the configured server's own review page:
         the link comes from the server, and the opener would run anything it was given."""
         local = self.cfg.get("local_endpoint")
-        if is_review_link(url, self.cfg["endpoint"]) or (local and is_review_link(url, local)):
+        remote = None if self.local_only else self.cfg["endpoint"]    # local only: no review page but the Mac's
+        if (remote and is_review_link(url, remote)) or (local and is_review_link(url, local)):
             link = url
         elif local and _is_loopback(url):
             link = rebuilt_review_link(url, local)       # a private session's link never goes to the remote server
         else:
-            link = rebuilt_review_link(url, self.cfg["endpoint"])
+            link = rebuilt_review_link(url, remote) if remote else None
         if link is None:
             self.logger.warning("review link not opened: %r isn't a review page on the endpoint", url)
             return

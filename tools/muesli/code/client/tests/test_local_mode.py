@@ -268,6 +268,7 @@ def test_local_api_stops_when_its_server_has_died():
         def put_manifest(self, sid, m):
             return 200
     g = GuardedApi(Inner(), proc)
+    g.mark_verified()
     assert g.put_manifest("s", {}) == 200
     proc.exits_after = 0
     with pytest.raises(httpx.ConnectError):

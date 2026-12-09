@@ -4,8 +4,8 @@ from muesli_win.people import People, Suggestion
 
 T = datetime(2026, 10, 14, 9, 0, tzinfo=timezone(timedelta(hours=11)))
 REG = {"people": [
-    {"id": "petar-slavik", "name": "Petar Slavik", "aliases": ["Pete", "pn@lab.example"]},
-    {"id": "petra-novak", "name": "Petra Novak", "aliases": []},
+    {"id": "hugo-lindqvist", "name": "Hugo Lindqvist", "aliases": ["Huey", "hl@lab.example"]},
+    {"id": "hulda-novak", "name": "Hulda Novak", "aliases": []},
     {"id": "sam-lee", "name": "Sam Lee", "aliases": ["sam@acme.example"]},
     {"id": "sam-lee-2", "name": "Sam Lee", "aliases": ["slee@uni.example"]},
     {"id": "ana-moreira", "name": "Ana Moreira", "aliases": []}],
@@ -25,23 +25,23 @@ def names(items):
 
 def test_empty_query_shows_recents_local_first(tmp_path):
     p = ppl(tmp_path)
-    p.add_recent("petar-slavik", "Petar Slavik", T)
+    p.add_recent("hugo-lindqvist", "Hugo Lindqvist", T)
     head, items = p.suggestions("")
-    assert head == "Recent" and names(items) == ["Petar Slavik", "Ana Moreira"]
+    assert head == "Recent" and names(items) == ["Hugo Lindqvist", "Ana Moreira"]
 
 
 def test_already_added_people_are_excluded(tmp_path):
     p = ppl(tmp_path)
-    p.add_recent("petar-slavik", "Petar Slavik", T)
-    assert names(p.suggestions("", exclude=["Petar Slavik"])[1]) == ["Ana Moreira"]
+    p.add_recent("hugo-lindqvist", "Hugo Lindqvist", T)
+    assert names(p.suggestions("", exclude=["Hugo Lindqvist"])[1]) == ["Ana Moreira"]
 
 
 def test_prefix_of_any_word_or_alias(tmp_path):
     p = ppl(tmp_path)
-    assert names(p.suggestions("pet")[1])[:2] == ["Petar Slavik", "Petra Novak"]
-    assert names(p.suggestions("sla")[1])[0] == "Petar Slavik"
-    got = p.suggestions("pete")[1]
-    assert got[0].name == "Petar Slavik" and got[0].id == "petar-slavik"
+    assert names(p.suggestions("hu")[1])[:2] == ["Hugo Lindqvist", "Hulda Novak"]
+    assert names(p.suggestions("lin")[1])[0] == "Hugo Lindqvist"
+    got = p.suggestions("huey")[1]
+    assert got[0].name == "Hugo Lindqvist" and got[0].id == "hugo-lindqvist"
 
 
 def test_new_entry_for_two_or_more_characters_without_exact_match(tmp_path):

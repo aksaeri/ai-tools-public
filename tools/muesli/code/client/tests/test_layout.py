@@ -35,11 +35,11 @@ def test_fmt_elapsed():
 
 
 def test_names():
-    assert short_name("Petar Slavik") == "Petar S."
+    assert short_name("Hugo Lindqvist") == "Hugo L."
     assert short_name("Ana") == "Ana"
     assert chips([]) == ""
-    assert chips(["Petar Slavik"]) == "Petar S."
-    assert chips(["Petar Slavik", "Ana Moreira", "Rob"]) == "Petar S. +2"
+    assert chips(["Hugo Lindqvist"]) == "Hugo L."
+    assert chips(["Hugo Lindqvist", "Ana Moreira", "Rob"]) == "Hugo L. +2"
 
 
 def test_bottom_line_priority():

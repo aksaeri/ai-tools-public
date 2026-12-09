@@ -38,6 +38,11 @@ def main(argv=None) -> int:
     try:
         cfg_path = home / "config.json"
         cfg = config.load(cfg_path, logger)
+        refusal = config.local_only_refusal(cfg)
+        if refusal:
+            logger.error(refusal)
+            winglue.message_box(refusal, error=True)
+            return 1
         icon_png = home / "muesli.png"
         make_icon("rec", 64).save(icon_png)
         write_ico(home / "muesli.ico")   # the desktop shortcut's IconLocation points here

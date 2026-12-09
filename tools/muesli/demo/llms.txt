@@ -22,5 +22,5 @@
 ## Files
 
 - [Full brief for rebuilding (Markdown)](muesli-brief.md): the problem, the flow, components, decisions, what you need, a simpler one-computer version, and which reference file settles which decision.
-- The recorder apps' code is in `../code/`. The server isn't published.
+- The code is in `../code/`: both recorder apps, and the server without its cloud parts, which runs everything on one Mac (`local_only`; setup in `../code/README.md`).
 - Short silent videos sit beside this file in `video/`.

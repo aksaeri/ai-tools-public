@@ -116,7 +116,7 @@ def mac(tmp_path):
     ch = FakeChannel()
     ui = MacUi(ch, log, list_devices=lambda track: ["Built-in Mic", "AirPods"] if track == "mic" else [])
     people = People(tmp_path / "cache.json", tmp_path / "recents.json")
-    people.update_from_server({"people": [{"id": "p1", "name": "Petar Slavik", "aliases": []},
+    people.update_from_server({"people": [{"id": "p1", "name": "Hugo Lindqvist", "aliases": []},
                                           {"id": "p2", "name": "Rafael Diaz", "aliases": []}]})
     t = [1000.0]
     notifier = FakeNotifier()
@@ -170,16 +170,16 @@ def test_close_hides_and_the_menu_offers_show_window(mac):
 def test_name_box_query_and_pick_adds_the_person(mac):
     app, ui, ch = mac["app"], mac["ui"], mac["ch"]
     app.start()
-    ui.handle({"t": "name_query", "seq": 3, "text": "pet"})
+    ui.handle({"t": "name_query", "seq": 3, "text": "hug"})
     s = ch.of("suggestions")[-1]
-    assert s["seq"] == 3 and s["items"][0]["name"] == "Petar Slavik"
+    assert s["seq"] == 3 and s["items"][0]["name"] == "Hugo Lindqvist"
     ui.handle({"t": "name_pick", "seq": 2, "index": 0})                      # stale list: ignored
     assert app.session.manifest["people"] == []
-    ui.handle({"t": "name_query", "seq": 4, "text": "pet"})
+    ui.handle({"t": "name_query", "seq": 4, "text": "hug"})
     ui.handle({"t": "name_pick", "seq": 4, "index": 0})
-    assert [p["name"] for p in app.session.manifest["people"]] == ["Petar Slavik"]
+    assert [p["name"] for p in app.session.manifest["people"]] == ["Hugo Lindqvist"]
     assert ch.of("render")[-1]["has_people"] is True
-    assert ch.of("render")[-1]["m"]["chips"] == "Petar S."
+    assert ch.of("render")[-1]["m"]["chips"] == "Hugo L."
 
 
 def test_device_menu_lists_and_pick_is_remembered(mac):
@@ -246,10 +246,10 @@ def test_menu_items_follow_the_shared_mac_order(mac):
     assert idle == ["status", None, "record", "show", "mic", None, "settings", None, "quit"]
     labels = {i.get("id"): i.get("label") for i in menu_items(app, {"review": None, "failed": False})}
     assert labels["record"] == "Record ⌃⌥R" and labels["quit"] == "Quit muesli" and labels["settings"] == "Settings…"
-    review = {"id": "S1", "title": "Petar S.", "review_url": "http://x/r"}
+    review = {"id": "S1", "title": "Hugo L.", "review_url": "http://x/r"}
     items = menu_items(app, {"review": review, "failed": True})
     labels = [i.get("label") for i in items]
-    assert "Review: Petar S." in labels and "File as is" in labels and "Last call: transcription failed" in labels
+    assert "Review: Hugo L." in labels and "File as is" in labels and "Last call: transcription failed" in labels
     app.start()
     rec = [i.get("label") for i in menu_items(app, {"review": None, "failed": False})]
     assert rec[:5] == ["Recording", None, "Pause ⌃⌥P", "Stop and save", "Discard recording…"]
@@ -307,7 +307,7 @@ def test_toasts_saved_expires_and_ready_has_buttons():
     t.attach(A)
     t.saved("Saved, 3 min", "Transcribing now.", sid="S1")
     assert ch.sent[-1]["expire_s"] == 120 and ch.sent[-1]["id"] == "S1"
-    t.ready("S1", "Petar S.", "http://x/r")
+    t.ready("S1", "Hugo L.", "http://x/r")
     r = ch.sent[-1]
     assert r["id"] == "S1" and r["buttons"] == [["Review", "review=S1"], ["File as is", "file=S1"]]
     assert r["default"] == "review=S1"

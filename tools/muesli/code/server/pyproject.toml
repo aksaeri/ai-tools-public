@@ -1,0 +1,33 @@
+[project]
+name = "muesli-server"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "soundfile>=0.12.1",
+  "aec-audio-processing>=1.0.1",
+  "httpx>=0.27",
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "python-multipart>=0.0.9",
+  "pyyaml>=6",
+]
+
+[project.scripts]
+muesli-server = "muesli_server.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["muesli_server"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+markers = ["live: calls the real Soniox API (needs MUESLI_LIVE=1 and a key)"]

@@ -60,7 +60,7 @@ A meeting bot (a service that joins the call as an extra participant) can't join
 
 ## A simpler version, on one computer
 
-If you're building your own, you probably don't need a separate server. My Mac's private mode is this version in practice: the server's own pipeline runs on the laptop, and only the transcription engine changes. A version that does everything on your laptop:
+If you're building your own, you probably don't need a separate server. On a Mac with Apple Silicon, the published code already does this: set `local_only` and every call is recorded, transcribed, reviewed and filed on the Mac (setup steps in the code folder's README; not yet tried on a fresh Mac). The server's own pipeline runs on the laptop, and only the transcription engine changes. To build your own version on another computer:
 
 1. **Record two tracks**, as above. This is the part worth copying exactly.
 2. **Transcribe on the laptop.** On a Mac I use NVIDIA's Parakeet TDT 0.6B v2 for the words and FluidAudio's offline diarization (pyannote community-1, converted for Apple's Neural Engine) for who spoke, both through the FluidAudio Swift package. In my benchmark they matched Soniox on accuracy, and its speaker labels agreed with Soniox's about as well as the reference pyannote does. Elsewhere, Whisper (whisper.cpp) for the microphone and WhisperX with pyannote for the call track; a GPU keeps that practical for an hour-long call. Or send the two tracks to a cloud service such as Soniox if you're happy for audio to leave the machine. Speaker labels on real calls, as opposed to recordings played through speakers, are still untested.
@@ -69,7 +69,7 @@ If you're building your own, you probably don't need a separate server. My Mac's
 
 ## Reference code
 
-The recorder apps are published as the reference implementation: [muesli on GitHub](https://github.com/aksaeri/ai-tools-public/tree/main/tools/muesli/code). Start from them and change what your setup needs. The server isn't published, because it's tied to my notes and my list of people. This brief describes it instead.
+The recorder apps are published as the reference implementation: [muesli on GitHub](https://github.com/aksaeri/ai-tools-public/tree/main/tools/muesli/code). Start from them and change what your setup needs. The server is published too, without its cloud parts (Soniox transcription, the title model, and the context it builds from earlier notes): on its own it runs a Mac with no server, where everything stays on the laptop. The code folder's README has the setup steps for that. The brief describes the parts that aren't published.
 
 - `client/src/muesli_win/app.py`: every decision the window, shortcuts and menu reach. Stop needs two presses, Discard only in the first two minutes, the silence warnings and auto-stop, and what each notification says.
 - `client/src/muesli_win/chunker.py`: 60-second chunks, the per-callback timing log, and recovering a chunk after a crash.

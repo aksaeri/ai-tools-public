@@ -1,6 +1,6 @@
 """Names for the Add-person box. muesli's own recents come first (UI decision:
-no last-seen labels from Obsidian); the rest come from a separate note-enrichment tool's
-list of people via GET /api/people, cached on disk so the box works offline."""
+no last-seen labels from Obsidian); the rest come from a separate note-enrichment
+tool's list of people via GET /api/people, cached on disk so the box works offline."""
 import json
 import os
 from dataclasses import dataclass

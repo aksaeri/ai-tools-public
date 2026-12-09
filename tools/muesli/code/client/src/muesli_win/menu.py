@@ -27,7 +27,7 @@ def menu_items(app, calls: dict, mics: list[str] | None = None, fmt=None) -> lis
                 {"id": "file", "label": "File as is", "enabled": True}]
     if calls["failed"]:
         out.append({"id": "failed", "label": "Last call: transcription failed", "enabled": False})
-    if idle and getattr(app, "local_available", False):
+    if idle and getattr(app, "local_available", False) and not getattr(app, "local_only", False):
         out.append({"id": "local_next", "label": PRIVATE_LABEL, "enabled": True, "checked": bool(app.local_next)})
     current = app.cfg.get("mic_name")
     sub = [{"id": "mic:", "label": "System default", "enabled": True, "checked": current is None}]

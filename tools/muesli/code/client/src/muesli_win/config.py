@@ -19,9 +19,20 @@ DEFAULTS = {
     "request_timeout_s": 30.0,
     "local_endpoint": "http://127.0.0.1:8108",   # the Mac's own muesli server, for recordings kept on the Mac
     "vault_dir": None,      # None = the default vault (mac/main.py); where the Mac's own server files confidential notes
+    "local_only": sys.platform == "darwin",    # Mac only: no home server; every recording is transcribed and filed on the Mac
+    "my_name": None,        # your name in the transcript; None = the server's default
 }
 
-_NULLABLE_STR = {"mic_name", "call_name", "vault_dir"}
+_NULLABLE_STR = {"mic_name", "call_name", "vault_dir", "my_name"}
+
+LOCAL_ONLY_ELSEWHERE = ("local_only is set in config.json, but recordings can only be kept on the machine on a Mac. "
+                        "Set \"local_only\": false and an endpoint to use muesli here.")
+
+
+def local_only_refusal(cfg: dict, platform: str = sys.platform) -> str | None:
+    """Why muesli won't start: local_only promises nothing leaves the machine, and only the Mac
+    can transcribe on the machine. Uploading instead would break that promise, so refuse."""
+    return LOCAL_ONLY_ELSEWHERE if cfg.get("local_only") and platform != "darwin" else None
 _POSITIVE = {"warn_after_s", "autostop_after_s", "chunk_seconds", "stop_confirm_s",
              "status_poll_s", "request_timeout_s"}
 

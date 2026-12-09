@@ -166,14 +166,14 @@ def test_ready_notifies_once(tmp_path):
     s = make_session(tmp_path)
     up.step()                                  # upload + finish
     url = f"https://h.example/muesli/review/{s.id}"
-    srv.status[s.id] = {"status": "review_open", "review_url": url, "title": "Huddle with Petar",
+    srv.status[s.id] = {"status": "review_open", "review_url": url, "title": "Huddle with Hugo",
                         "duration_s": 60.0, "error": None, "auto_file_at": "2026-10-14T09:30:00+11:00"}
     up.step()
     now[0] = 10
     up.step()
     now[0] = 31
     up.step()
-    assert ev["ready"] == [(s.id, "Huddle with Petar", url)]
+    assert ev["ready"] == [(s.id, "Huddle with Hugo", url)]
     assert up.last_session()["status"] == "review_open"
 
 

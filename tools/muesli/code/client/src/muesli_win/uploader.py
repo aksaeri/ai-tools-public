@@ -21,7 +21,7 @@ class Uploader:
     def __init__(self, root: Path, api, logger, *, dry_run: bool = False, poll_s: float = 30.0,
                  clock=time.monotonic, on_ready=None, on_failed=None, on_change=None, local_api=None):
         self.root = Path(root)
-        self.api = api
+        self.api = api                  # the home server; None in local-only mode
         self.local_api = local_api      # the Mac's own server: the only place a "local" session may go
         self.logger = logger
         self.dry_run = dry_run
@@ -133,6 +133,10 @@ class Uploader:
                 self._skipped.add(s.id)
                 self.logger.warning("session %s is kept on this machine but there's no local server; waiting", s.id)
             return self.local_api
+        if self.api is None and s.id not in self._skipped:     # local only: there is no home server
+            self._skipped.add(s.id)
+            self.logger.warning("session %s was recorded for a home server, but there's none (local only); "
+                                "waiting", s.id)
         return self.api
 
     def _discard_thrown_away(self) -> None:

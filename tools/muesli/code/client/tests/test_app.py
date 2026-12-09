@@ -97,7 +97,7 @@ class FakeApi:
         self.filed = []
 
     def people(self):
-        return {"people": [{"id": "petar-slavik", "name": "Petar Slavik", "aliases": []}], "recent": []}
+        return {"people": [{"id": "hugo-lindqvist", "name": "Hugo Lindqvist", "aliases": []}], "recent": []}
 
     def file_as_is(self, sid):
         self.filed.append(sid)
@@ -216,10 +216,10 @@ def test_call_silent_warning_line_and_tray_colour(env):
 def test_add_person_goes_to_manifest_and_recents(env):
     app = env["app"]
     app.start()
-    app.add_person(Suggestion("Petar Slavik", "petar-slavik"))
-    assert app.session.manifest["people"] == [{"id": "petar-slavik", "name": "Petar Slavik", "added_t": 1000.0}]
-    assert env["people"].recents()[0]["name"] == "Petar Slavik"
-    assert app.model()["chips"] == "Petar S."
+    app.add_person(Suggestion("Hugo Lindqvist", "hugo-lindqvist"))
+    assert app.session.manifest["people"] == [{"id": "hugo-lindqvist", "name": "Hugo Lindqvist", "added_t": 1000.0}]
+    assert env["people"].recents()[0]["name"] == "Hugo Lindqvist"
+    assert app.model()["chips"] == "Hugo L."
 
 
 def test_capture_error_stops_with_error_reason(env):
@@ -280,7 +280,7 @@ def test_startup_recovers_crashed_and_refreshes_people(env):
     s = Session.start(env["root"], mic_device="m", call_device="c", t0=0.0, started_at=T, client_version="0.1.0")
     env["app"].startup()
     assert Session.load(s.dir).manifest["stop_reason"] == "crash"
-    assert env["people"].suggestions("pet")[1][0].name == "Petar Slavik"
+    assert env["people"].suggestions("hug")[1][0].name == "Hugo Lindqvist"
 
 
 def test_choose_device_remembers_choice(env):

@@ -98,17 +98,34 @@ def main(dry_run: bool = False) -> int:
         cfg_path = home / "config.json"
         cfg = config.load(cfg_path, logger)
         sessions = config.data_dir() / "sessions"
-        api = Api(cfg["endpoint"], device_info(__version__), timeout=cfg["request_timeout_s"])
+        local_only = cfg["local_only"]           # no home server: the endpoint is never contacted
+        api = None if local_only else Api(cfg["endpoint"], device_info(__version__), timeout=cfg["request_timeout_s"])
         local_api, local_proc = None, None
-        vault = Path(cfg.get("vault_dir") or Path.home() / "Obsidian" / "Vault")
-        if local_mode_available() and not (vault / "Meetings").is_dir():
+        vault = Path(cfg.get("vault_dir") or Path.home() / "Obsidian" / "Vault").expanduser()
+
+        notices: list = []      # sent once muesli.app has said hello
+
+        def tell(title: str, body: str) -> None:
+            ch.send({"t": "notify", "id": None, "title": title, "body": body, "buttons": [], "default": "",
+                     "expire_s": 600})
+
+        if local_only and local_mode_available() and not (vault / "Meetings").is_dir():
+            from .localserver import make_notes_folder
+            make_notes_folder(vault)                 # local only: notes have nowhere else to go
+            logger.info("local only: made the notes folder %s", vault / "Meetings")
+        if local_only and not local_mode_available():
+            logger.error("local only, but the local server isn't installed; recordings wait on disk")
+            notices.append(("muesli can't transcribe", "local_only is set, but the local server isn't installed. "
+                            "Run client/mac/build.sh again. Recordings are kept until it works."))
+        elif local_mode_available() and not (vault / "Meetings").is_dir():
             logger.warning("local mode off: no Meetings folder in the vault %s (set vault_dir in config.json)", vault)
         elif local_mode_available():
             from . import localserver
             import secrets
             token = secrets.token_hex(32)          # per launch: only this client can use its API
             local_proc = localserver.start(home=home, vault_dir=vault, exe=os.environ["MUESLI_EXE"],
-                                           port=localserver.port_of(cfg["local_endpoint"]), token=token)
+                                           port=localserver.port_of(cfg["local_endpoint"]), token=token,
+                                           me_name=cfg["my_name"])
             procs.append(local_proc)
             local_api = localserver.GuardedApi(
                 Api(cfg["local_endpoint"], device_info(__version__), timeout=cfg["request_timeout_s"], token=token),
@@ -149,7 +166,10 @@ def main(dry_run: bool = False) -> int:
                 ok = localserver.wait_healthy(local_api, local_proc, token=token)
                 logger.info("local server %s", "ready" if ok else "didn't start; local mode off (see local-server.log)")
                 if ok:
-                    ui.post(lambda: (setattr(app, "local_available", True), tray.update()))
+                    ui.post(app.local_ready)
+                elif local_only:
+                    tell("muesli can't transcribe", "Its local server didn't start (see local-server.log). "
+                         "Recordings are kept until it does.")
             threading.Thread(target=check_local, daemon=True, name="local-check").start()
         ui.attach(app)
         toaster.attach(app)
@@ -167,6 +187,8 @@ def main(dry_run: bool = False) -> int:
         box["eof"] = lambda: ui.post(app.quit)          # muesli.app went away: save any recording, then exit
         ch.start()
         ch.send({"t": "hello", "version": __version__, "dry_run": dry_run})
+        for title, body in notices:
+            tell(title, body)
         hotkeys.start(cfg)
         tray.start()
         stop = threading.Event()
@@ -184,7 +206,7 @@ def main(dry_run: bool = False) -> int:
         ui.every(1000, restart_if_audio_stuck)
         app.startup()
         logger.info("muesli-mac %s started%s; endpoint=%s", __version__, " (dry run)" if dry_run else "",
-                    cfg["endpoint"])
+                    "none (local only)" if local_only else cfg["endpoint"])
         ui.mainloop()                     # returns after app.quit()
         stop.set()
         ch.send({"t": "quit"})

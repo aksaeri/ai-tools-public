@@ -13,7 +13,7 @@
     <key>LSMinimumSystemVersion</key><string>14.2</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSMicrophoneUsageDescription</key><string>muesli records your side of a call when you press Record, and sends it to the server for transcription.</string>
-    <key>NSAudioCaptureUsageDescription</key><string>muesli records the call's sound (what comes out of this Mac) when you press Record, and sends it to the server for transcription.</string>
+    <key>NSMicrophoneUsageDescription</key><string>muesli records your side of a call when you press Record, to transcribe it on this Mac or on your own server.</string>
+    <key>NSAudioCaptureUsageDescription</key><string>muesli records the call's sound (what comes out of this Mac) when you press Record, to transcribe it on this Mac or on your own server.</string>
 </dict>
 </plist>
