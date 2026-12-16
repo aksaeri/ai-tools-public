@@ -1,7 +1,7 @@
 title: writing-for-humans
 header: demo/header.svg
 order: 5
-summary: Makes Claude decide what matters before it writes, so the result is plain and sounds like you.
+summary: Makes Claude decide what matters before it writes, so the result is plain and sounds like you. A scanner catches the tics that make writing sound like an AI wrote it.
 how_i_use_it: |
   I use this for anything someone will read: emails, reports and briefings. Claude works out who the reader is and what they need to decide, then leads with that.
 

@@ -1,6 +1,6 @@
 # writing-for-humans: a brief for rebuilding it
 
-This describes a Claude Code skill that makes anything a person will read plain, triaged and in your voice. It describes behaviour and decisions, so you can rebuild it for your own setup. The original is three Markdown files: SKILL.md, a guide to review rounds, and a worked example. A folder of your own writing samples makes it much better, and a separate scanner (the voice-check skill) catches mechanical tics.
+This describes a Claude Code skill that makes anything a person will read plain, triaged and in your voice. It describes behaviour and decisions, so you can rebuild it for your own setup. The original is four Markdown files (SKILL.md, a guide to review rounds, a worked example and a voice checklist) and a scanner that catches mechanical tics. A folder of your own writing samples makes it much better.
 
 ## The idea
 
@@ -15,7 +15,7 @@ The failure it exists to prevent is an assistant that explains everything and ca
 3. **Plain words, about grade 10.** Keep the technical terms the reader uses themselves. Replace words coined during the work with what the thing does. No glossaries.
 4. **Two kinds of qualifier.** Cut covering material: offers to help, process history, effort spent. Keep the load-bearing material: what you're unsure of, the main point against your recommendation, anything that would change the reader's answer. Say it once, beside the claim it qualifies.
 5. **Asks.** Only what the reader alone can decide. Each is a question with a recommendation and what happens if they say nothing. Three at most.
-6. **No LLM voice.** No "not X, but Y", no punchy one-line paragraphs, no runs of dashes, no corporate words. Run a scanner over the file if you have one.
+6. **No LLM voice.** No "not X, but Y", no punchy one-line paragraphs, no runs of dashes, no corporate words. A scanner counts these across the whole file and lists the paragraphs to read closely against a checklist. Scan the whole file every time, not only the part you changed: a clean scan is the minimum, not proof the voice is right.
 
 ## Three levels
 
@@ -58,3 +58,5 @@ The published skill is the reference implementation: [writing-for-humans on GitH
 - `SKILL.md`: the rules for every piece, and the three levels.
 - `reviewing.md`: the review rounds for the highest level.
 - `example.md`: a worked example of a briefing written this way.
+- `scripts/scan.py`: the tic scanner, with a reading-grade check. `voice.md` is the checklist for the paragraphs it flags.
+- `scripts/mark.py`: records that a finished piece had its pass. It keeps a fingerprint of the text, not the text.
