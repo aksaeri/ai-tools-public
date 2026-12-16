@@ -3,7 +3,7 @@
 
 Run it on the final text, after the scanner is clean and the level's steps are done:
 
-  mark.py report.md --level standard --reader "Sam"
+  mark.py report.md --level standard --reader "Priya, office manager"
   mark.py - --level quick < message.txt          (text that isn't in a file)
   mark.py notes.md --exempt "his own words, pasted unchanged"
 

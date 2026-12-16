@@ -1,6 +1,6 @@
 {
   "name": "writing-for-humans",
-  "description": "Makes Claude decide what matters before it writes, so the result is plain and sounds like you.",
+  "description": "Makes Claude decide what matters before it writes, so the result is plain and sounds like you. A scanner catches the tics that make writing sound like an AI wrote it.",
   "author": {
     "name": "Alexander Saeri"
   }

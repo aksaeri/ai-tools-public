@@ -6,8 +6,8 @@ Usage: scan.py <file> [--grade-target N]
 Prints a markdown report to stdout:
   - Budgets: global counts vs. thresholds (reading grade, em-dashes,
     AI-vocab, etc.). Reading grade is Flesch-Kincaid over prose blocks
-    only; the target defaults to 10 (external readers) and the
-    writing-for-humans skill passes 12 for documents written for the user.
+    only; the target defaults to 10, which writing-for-humans uses for
+    every reader.
   - Located hits: line + snippet + pattern, sorted by line. Judgement
     flags (antithesis, conjunctive commas, trailing participles) are
     candidates for the writer to decide on, not errors.

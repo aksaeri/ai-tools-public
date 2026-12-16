@@ -217,8 +217,8 @@ yet) and a short tag clause that adds a pivot or an afterthought:
 - "announced for frontier AI only, and not yet law"
 
 The comma stages a small pause before the tag so that it lands as a
-turn. One is harmless. A page of them reads as a voice, and the author
-flagged it on 2026-11-16 in explainer scripts and a brief that had
+turn. One is harmless. A page of them reads as a voice, and a reader
+flagged it in explainer scripts and a brief that had
 passed the scanner cleanly. Three fixes, in rough order of preference:
 
 - **Split into two sentences.** "It advises. It doesn't regulate."
@@ -305,7 +305,6 @@ for AI anxiety"), no punch-line closers.
 - Will Francis, *How to Stop Claude Writing Like an AI*: vocabulary
   bans and structural rules.
 - Ruben's *Delve* essay: on the AI-marker vocabulary shift over time.
-- The author's own feedback (2026-04-18 and 2026-05-28) on a website
-  and a policy briefing, kept as a stylistic
-  feedback log; the tics named there directly informed §2a, §5, §6,
+- User-specific: feedback from one writer on a website draft and on a
+  briefing's style; the tics named there directly informed §2a, §5, §6,
   and §11.
