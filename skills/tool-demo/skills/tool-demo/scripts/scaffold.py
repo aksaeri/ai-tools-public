@@ -2,7 +2,7 @@
 """Create the skeleton of a demo package for one tool.
 
     scaffold.py <tool> --out <folder> [--uses N] [--title T] [--audience A]
-                [--look L] [--names N] [--tag T] [--dry-run]
+                [--look L] [--names N] [--tag T] [--length L] [--voice V] [--dry-run]
 
 Writes <folder>/demo/ with a rebuild brief, a page with one slot per use case,
 the shared video rules with your values filled in, and one brief stub per video.
@@ -40,7 +40,8 @@ def plan(a) -> dict:
     demo = Path(a.out) / "demo"
     common = (HERE / "video-brief-common.md").read_text()
     for k, v in {"{PAGE_TITLE}": a.title or a.tool, "{AUDIENCE}": a.audience, "{LOOK}": a.look,
-                 "{ALLOWED_NAMES}": a.names or a.tool, "{TAG}": a.tag or a.tool}.items():
+                 "{ALLOWED_NAMES}": a.names or a.tool, "{TAG}": a.tag or a.tool,
+                 "{LENGTH}": a.length, "{VOICE}": a.voice}.items():
         common = common.replace(k, v)
     files = {
         demo / f"{a.tool}-brief.md": (HERE / "brief-template.md").read_text().replace("<tool>", a.tool),
@@ -62,6 +63,8 @@ def main(argv=None) -> int:
     p.add_argument("--look", default="warm light background, one accent colour, dark terminal panels, clean mock interfaces")
     p.add_argument("--names", default="", help="product names the videos may show (default: the tool name)")
     p.add_argument("--tag", default="", help="usage-log tag prefix for paid calls (default: the tool name)")
+    p.add_argument("--length", default="about 25 seconds", help="video length (default: about 25 seconds, one use case each)")
+    p.add_argument("--voice", default="the generate-video skill's default narration voice, chosen once and passed with --voice")
     p.add_argument("--dry-run", action="store_true", help="list what would be written; write nothing")
     a = p.parse_args(argv)
     if not 1 <= a.uses <= 20:

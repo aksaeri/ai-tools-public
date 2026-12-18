@@ -44,17 +44,39 @@ demo/
 7. **Check for private details** (below) across the page, the brief and every video frame.
 8. **Publish** where `local.md` says, and get the owner's yes before anything goes public.
 
-## Videos: one per use case
+## Videos
 
 Use the **generate-video** skill's compose route: an animated HTML page with narration, rendered to mp4. Never film real screens, and never use a video model for these. Mocked-up screens are what keep private data out.
 
-1. Copy `references/video-brief-common.md` into the package as `VIDEO-BRIEF-COMMON.md`, and fill in the page's title, its audience and the look.
-2. For each use case, write a short brief with **the exact narration lines** (3 to 5 lines, about 25 seconds) and **the scenes**: what's on screen for each line, using invented data. Write the narration yourself. It's where the facts are, so don't leave it to the video agent.
-3. Give each video to its own subagent with the shared brief path and its own brief, all working in separate folders. Run about four at a time, because each render keeps a headless Chrome busy.
-4. When each one comes back, look at its poster and contact sheet yourself, for privacy and for whether it shows the point. Note anything the agent couldn't check, such as a word the speech check misheard.
-5. Make the first video, get a reaction, then make the rest in the same look. A reaction to one video is cheap; eleven videos in the wrong direction are not.
+Two shapes: **one video per use case** (about 25 seconds each), or **one explainer per tool** (45 to 90 seconds) when a page or a site needs a single overview. Pass `--length` to scaffold.py.
 
-Cost: about 9 cents a video (8 for music, under 1 for narration). Give each agent a cap, and total the usage log by tag at the end.
+1. Copy `references/video-brief-common.md` into the package as `VIDEO-BRIEF-COMMON.md`, and fill in the page's title, its audience, the look, the length and one voice for the whole series.
+2. **Write the narration yourself**, with the exact lines and what's on screen for each, using invented data. The narration is where the facts are, so don't leave it to the video agent. What worked (see "Writing the narration" below):
+   - open on the viewer's situation, as a question;
+   - name the trade-off the tool resolves;
+   - give every step its benefit;
+   - keep vivid detail in the pictures;
+   - show the flexible use as well as the default;
+   - end on "So now you can…".
+3. **Get the script checked before any video is made**, because a script is far cheaper to change than a video. Send each line list to the tool's owner (or the session that owns it) for a facts-only check. Share the scripts with the person on a page they can comment on and edit line by line. Treat their comments as seeds, not final wording. Fold every general lesson back into `VIDEO-BRIEF-COMMON.md`, so the next script starts from it.
+4. Give each video to its own subagent with the shared brief path and its own brief, all working in separate folders. Tell each to make a `rebuild.sh`, so that a script edit later costs one command.
+5. **One video first.** Get a reaction to it, then make the rest in the same look. After that, run them all at once if the person asks; on an 8-core machine eight at a time works, just slower.
+6. When each one comes back, look at its poster and contact sheet yourself, for privacy and for whether it shows the point. Note anything the agent couldn't check, such as a word the speech check misheard. Nobody in the loop can hear the result, so ask the person to listen for distortion.
+7. **Show the finished set together** on one review page, unless the person asks to see each as it lands.
+
+Defaults the person chose the first time, kept as the template's defaults: no music, subtitles as a `.vtt` track in the player (not burned in), and the final render at `--loudness -18` (the -14 default made the limiter crunch loud syllables).
+
+Cost: about 1 to 2 cents a video for narration without music (music adds 8 cents). Give each agent a cap, and total the usage log by tag at the end.
+
+### Writing the narration
+
+- Open with a question that names the viewer's problem in their terms ("Getting close to the context limit…?"), not a statement about the tool.
+- Name the trade-off the tool resolves ("clearing keeps context lean, but drops what you were in the middle of").
+- When a line shows a mechanism, say what it does for the viewer in the same line ("a subagent, so your conversation's context stays clear"). Leave out implementation details (ranking rules, file formats) unless they change what the viewer does.
+- State outcomes plainly. Leave vivid specifics, such as a timestamp or a quoted comment, to the pictures.
+- Show the flexible use alongside the default when a tool has both, and say what decides it (for example, which keys are set up).
+- End on what the viewer can now do: "So now you can…". Don't end on requirements, which belong on the page, and don't overpromise.
+- Check each tool's real behaviour with its owner. Common slips: claiming the tool does something by itself that needs setup (a hook, the user's own samples), and overstating uniformity ("the same shape" when only the format is shared).
 
 ## Checking for private details
 
