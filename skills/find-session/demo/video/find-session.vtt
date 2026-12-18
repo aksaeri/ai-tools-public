@@ -1,0 +1,64 @@
+WEBVTT
+
+1
+00:00:01.000 --> 00:00:05.290
+Ever wanted to go back to an old Claude Code
+session, but couldn't remember where it was?
+
+2
+00:00:05.740 --> 00:00:07.830
+With find-session, you just describe it:
+
+3
+00:00:07.880 --> 00:00:10.620
+find the session where we
+built the usage dashboard.
+
+4
+00:00:11.670 --> 00:00:16.400
+find-session asks a helper, a subagent, to
+do the search, so your own conversation's
+
+5
+00:00:16.450 --> 00:00:17.845
+context stays clear.
+
+6
+00:00:18.295 --> 00:00:22.505
+The helper searches every session you've
+saved, on every Claude Code account.
+
+7
+00:00:23.655 --> 00:00:26.895
+It reads what you and Claude
+said, and skips the tool calls.
+
+8
+00:00:28.345 --> 00:00:31.265
+Sessions that use more of
+your words rise to the top.
+
+9
+00:00:32.915 --> 00:00:37.785
+Before it answers, it opens the project folder
+and checks the dashboard is really there.
+
+10
+00:00:39.235 --> 00:00:41.965
+Then it hands one short
+answer back to your session:
+
+11
+00:00:42.015 --> 00:00:47.315
+the project, a quote that proves it's the one,
+and the command to pick up where you left off.
+
+12
+00:00:49.365 --> 00:00:54.325
+If nothing fits well, it gives its best
+guesses, with the reasons each one is doubtful.
+
+13
+00:00:56.375 --> 00:01:00.305
+So now you can pick up any old piece
+of work, just by describing it.

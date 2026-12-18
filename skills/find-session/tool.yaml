@@ -13,7 +13,12 @@ surfaces:
     verdict: 'no'
     reasons:
     - Cowork's virtual machine can't see the sessions Claude Code saves on your computer
-media: []
+media:
+  - video: demo/video/find-session.mp4
+    poster: demo/video/find-session.jpg
+    captions: demo/video/find-session.vtt
+    sound: true
+    caption: "How it works, in about a minute. Subtitles are behind the player's CC button."
 brief: demo/find-session-brief.md
 art: demo/art.webp
 art_title: Heap on a white wall
