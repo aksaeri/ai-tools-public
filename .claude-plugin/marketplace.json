@@ -55,7 +55,7 @@
     {
       "name": "generate-video",
       "source": "./skills/generate-video",
-      "description": "Makes videos: short realistic clips from a video model, or narrated explainers and animations that Claude builds itself."
+      "description": "Makes videos: short realistic clips from a video model, narrated explainers and animations that Claude builds itself, or vertical shorts that end on a title card."
     },
     {
       "name": "tool-demo",

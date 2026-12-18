@@ -12,6 +12,7 @@ Claude picks a route first, and says which one it took.
 
 - **Film:** a video model makes a 3 to 15 second clip from a prompt, optionally starting from a picture. The default model includes sound and costs about 35 cents for 5 seconds at 720p.
 - **Compose:** Claude writes a storyboard and script, generates the narration, builds an animated HTML page timed to the narration, checks it, and renders it to an mp4 in headless Chrome. It can place filmed clips and generated pictures inside the composition.
+- **Short:** for a phone feed, a video model films one comic scene. Then `short.js` freezes it on its best moment, slams a title and a tagline over it with a sting, and flashes back to the opening frame so it loops. The card's words can be changed for free, without filming again.
 
 ## Components
 
@@ -22,7 +23,8 @@ Claude picks a route first, and says which one it took.
 5. **scripts/narrate.js**: one sound file per script line, trimmed and evened out, with a timeline and the time each word is spoken.
 6. **scripts/render.js**: draws the page frame by frame on a controlled clock and encodes the mp4. It also checks the page and makes contact sheets.
 7. **scripts/music.js** and **scripts/sfx.js**: a generated music bed, and a small set of synthesised effects or a public-domain recording.
-8. **scripts/captions.js**, **scripts/preview.js** and **scripts/brand.js**: captions from the narration's word times (.vtt and .srt), a live preview in the browser on this computer only, and a brand's colours, fonts and logos turned into CSS for a composition.
+8. **scripts/short.js** and **references/shorts.md**: the end card for a vertical short, and how to write the scene and pick the freeze.
+9. **scripts/captions.js**, **scripts/preview.js** and **scripts/brand.js**: captions from the narration's word times (.vtt and .srt), a live preview in the browser on this computer only, and a brand's colours, fonts and logos turned into CSS for a composition.
 
 ## Decisions worth keeping
 

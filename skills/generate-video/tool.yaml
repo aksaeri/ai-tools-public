@@ -1,7 +1,7 @@
 title: generate-video
 header: demo/header.svg
 order: 9
-summary: "Makes videos: short realistic clips from a video model, or narrated explainers and animations that Claude builds itself."
+summary: "Makes videos: short realistic clips from a video model, narrated explainers and animations that Claude builds itself, or vertical shorts that end on a title card."
 how_i_use_it: |
   I ask any session for a short clip, like a five-second video of something to share with friends, and get a file back without opening a web tool. When I want something explained, Claude builds the video itself, with a voice, music and animation it writes. The skill picks between the two by asking whether the video has to look real or has to explain.
 media:
