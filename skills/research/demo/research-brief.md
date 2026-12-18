@@ -23,7 +23,7 @@ Twitter search runs over a group of accounts you choose (`--group`), not all of 
 
 ## Decisions worth keeping
 
-1. **One command, one shape.** Every source returns JSON, so Claude learns one pattern, and a scouting skill such as research-content can call it without knowing the APIs.
+1. **One command, one format.** Every source returns JSON (the fields differ by source), so Claude learns one pattern, and a scouting skill such as research-content can call it without knowing the APIs.
 2. **The scripts load their own keys.** Claude is told never to open the key file or go looking for keys. A missing key exits with code 3, and Claude names the missing key to the user.
 3. **A hard cap per command.** Each command stops at 100 paid calls or US$0.50, whichever comes first, and keeps what it found. Flags can lower the caps, never raise them.
 4. **A dry run everywhere.** `--dry-run` shows what would be sent and spends nothing.
