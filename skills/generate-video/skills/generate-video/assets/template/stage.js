@@ -5,6 +5,7 @@
 // What it does, all from attributes in the HTML:
 //   <section class="scene" data-from="0" data-to="n03">   shown between two times
 //   <h1 data-at="n01+0.3">                                 gets class "in" at that time
+//                                                          (at "0" it is there on the first frame, with no fade)
 //   <p data-at="2.5" data-out="6">                         ... and loses it again at data-out
 //   <video src="clip.mp4" muted data-start="n04">         plays in step from that time
 //   <div id="captions"></div>                              shows each narration line while it is spoken
@@ -71,13 +72,23 @@
     else setTimeout(fn, t * 1000);
   }
 
+  // Something due at the very start is there on the first frame, with no
+  // fade: the first frame is the thumbnail most chat apps and embeds show.
+  // (Without this it's a race: if the browser has styled the page before this
+  // script runs, the class change starts a fade and frame 0 is empty.)
+  function arrive(el, expr, cls) {
+    if (time(expr) > 0) return at(expr, () => el.classList.add(cls));
+    el.classList.add("at-start", cls);
+    setTimeout(() => el.classList.remove("at-start"), 100);
+  }
+
   function start() {
     for (const el of document.querySelectorAll("[data-from]")) {
-      at(el.dataset.from, () => el.classList.add("on"));
+      arrive(el, el.dataset.from, "on");
       if (el.dataset.to) at(el.dataset.to, () => el.classList.remove("on"));
     }
     for (const el of document.querySelectorAll("[data-at]")) {
-      at(el.dataset.at, () => el.classList.add("in"));
+      arrive(el, el.dataset.at, "in");
       if (el.dataset.out) at(el.dataset.out, () => el.classList.remove("in"));
     }
     const captions = document.getElementById("captions");

@@ -30,6 +30,8 @@ body {
 [data-at][data-enter="scale"]:not(svg *) { transform: scale(0.92); }
 [data-at][data-enter="fade"] { transform: none; }
 [data-at].in { opacity: 1; }
+/* Shown from the first frame (stage.js adds this for a time of 0): no fade, no slide. */
+.at-start { transition: none !important; }
 [data-at].in:not(svg *) { transform: none; }
 
 /* Captions: one narration line at a time, bottom centre. Restyle freely. */

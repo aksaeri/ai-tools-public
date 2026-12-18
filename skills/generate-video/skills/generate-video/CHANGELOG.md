@@ -2,6 +2,7 @@
 
 ## 2026-12-18, later
 
+- **The first frame is no longer blank.** Chat apps and embeds use it as the thumbnail, and the template's title used to arrive with the narration, half a second in. It is now there from frame 0. Anything a composition times at 0 appears on the first frame with no fade (before, that was a race the fade sometimes won). `--check` reports a first frame with no text or picture.
 - **`--model wan` is now Alibaba's HappyWan**, Wan 3.0's successor: the same price (10 cents a second at 720p), clips up to 45 s, and in a test it took a scene the default model refused. Wan 3.0 is still available as `--model alibaba/wan-3.0`.
 
 ## 2026-12-18

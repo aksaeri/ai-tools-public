@@ -61,6 +61,24 @@ export const INSPECT = `(() => {
     }
     return out;
   };
+  // How many pictures are visible (images, clips, canvases, SVG drawings,
+  // background images), counting only those covering at least 2% of the frame.
+  window.__vtPictures = () => {
+    const W = window.innerWidth, H = window.innerHeight;
+    let n = 0;
+    for (const el of document.body.querySelectorAll("*")) {
+      const cs = getComputedStyle(el);
+      const isPic = ["IMG", "VIDEO", "CANVAS", "PICTURE"].includes(el.tagName) || (el.tagName === "svg" && !el.parentElement.closest("svg")) || cs.backgroundImage !== "none";
+      if (!isPic || cs.visibility === "hidden" || cs.display === "none") continue;
+      let opacity = 1;
+      for (let p = el; p && p.nodeType === 1; p = p.parentElement) opacity *= parseFloat(getComputedStyle(p).opacity);
+      if (opacity < 0.5) continue;
+      const r = el.getBoundingClientRect();
+      const w = Math.min(W, r.right) - Math.max(0, r.left), h = Math.min(H, r.bottom) - Math.max(0, r.top);
+      if (w > 0 && h > 0 && w * h >= 0.02 * W * H) n++;
+    }
+    return n;
+  };
 })();`;
 
 // Seconds a viewer needs for a piece of text: half a second to find it, then
@@ -130,6 +148,14 @@ export function analyse(samples, meta, step, pageErrors = []) {
     overlapping = nowOverlapping;
   }
 
+  // The first frame is the thumbnail in chat apps, file browsers and most embeds.
+  const first = samples[0];
+  if (first && first.t === 0 && !first.items.length && first.pictures === 0) {
+    problems.push({
+      kind: "blank-start", time: 0, text: "(first frame)",
+      detail: 'shows no text or picture, and chat apps, file browsers and most embeds use the first frame as the thumbnail. Show the title from the start: data-from="0" and data-at="0" appear without a fade.',
+    });
+  }
   for (const [id, s] of seen) {
     const need = readSeconds(s.words);
     if (s.words >= 2 && s.shown + 1e-9 < need) {

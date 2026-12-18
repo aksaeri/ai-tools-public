@@ -72,6 +72,7 @@ Left alone, the result looks like a web page: centred text on a dark gradient, r
 
 Start from `assets/template/`. `stage.js` handles timing from attributes; `stage.css` holds mechanics only. The look is yours.
 
+- **The first frame is the thumbnail.** Slack, chat apps, file browsers and most embeds show it before anyone presses play, so make it a picture worth showing: the title and the opening image, there from `data-at="0"` (anything due at 0 appears on the first frame, with no fade). Let the voice start half a second later. `--check` reports a first frame with no text or picture on it.
 - A `<section class="scene" data-from="n02" data-to="n04">` is visible between those times. Elements with `data-at` get class `in` at that time; `data-enter="rise|left|right|scale|fade"` picks the entrance, or write your own CSS on `.in`.
 - Inside an `<svg>`, `data-at` only fades a shape in; it leaves the shape's own `transform` alone. For SVG motion, write your own CSS on `.in` or use `stage.at()`.
 - For anything richer, write ordinary code: CSS `@keyframes`, `element.animate()`, `stage.at("n03+1", () => ...)`, or a `requestAnimationFrame` loop reading `performance.now()`. All of it follows the video clock. `Math.random()` gives the same sequence every render.

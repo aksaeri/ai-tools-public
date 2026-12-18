@@ -396,7 +396,7 @@ async function checkComp(args, meta) {
     for (let f = 0; f < meta.frames; f += every) {
       await page.eval(`(async () => { for (let f = ${done + 1}; f <= ${f}; f++) await window.__vt.step(f * 1000 / ${meta.fps}, false); })()`);
       done = f;
-      samples.push({ t: f / meta.fps, items: await page.eval("window.__vtInspect()") });
+      samples.push({ t: f / meta.fps, items: await page.eval("window.__vtInspect()"), ...(f === 0 ? { pictures: await page.eval("window.__vtPictures()") } : {}) });
     }
     const errors = [...(await page.eval("window.__vt.errors")), ...browser.consoleErrors.filter(Boolean)];
     return analyse(samples, meta, every / meta.fps, errors);
