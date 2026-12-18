@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reddit and Twitter through TikHub, a paid third-party API. Needs a key.
+"""Reddit, Twitter and LinkedIn through TikHub, a paid third-party API. Needs a key.
 
 Usage:
   tikhub.py reddit-search "QUERY" [--comments] [--subreddit NAME] [--sort relevance|new|top|hot|comments]
@@ -9,6 +9,8 @@ Usage:
   tikhub.py x-scan "QUERY" (--group NAME | --from a,b,c) [--since YYYY-MM-DD] [--pages 3]
   tikhub.py x-posts HANDLE [-n 50] [--no-detail]
   tikhub.py x-thread URL_OR_ID [--pages 1]
+  tikhub.py li-profile URL | li-posts URL [--type posts|comments|reactions] | li-comments POST_URL [--page 1]
+  tikhub.py li-company URL
   tikhub.py balance
 
 Every command takes --dry-run (print the first requests and the most calls it
@@ -33,10 +35,18 @@ x-posts        an account's latest N posts of its own (originals and quote
                on that post as boosted; other reposts are listed apart. Quoted
                posts cut short by Twitter are fetched in full unless --no-detail.
 x-thread       one post in full and the replies under it.
+li-profile     a LinkedIn member's public profile: current job, past jobs with
+               dates, education, and recent posts (US$0.008).
+li-posts       a member's 20 latest posts, or posts they commented on or reacted
+               to, with full text and counts (US$0.05).
+li-comments    comments on a LinkedIn post, a page at a time (US$0.05).
+li-company     a company page: industry, size, followers, about (US$0.008).
 balance        paid balance and free credit (free call).
 
-Prints JSON on stdout. Every paid call costs about US$0.001 and Reddit and Twitter
-calls can't use free credit; the call count goes to stderr. Reads
+Prints JSON on stdout. Most calls cost US$0.001; Twitter search costs US$0.003
+(US$0.02 on the web_v2 fallback) and LinkedIn as above. A command stops at 100
+calls or US$0.50, whichever comes first (RESEARCH_MAX_CALLS and RESEARCH_MAX_USD
+can lower them). Paid calls can't use free credit; the cost goes to stderr. Reads
 TIKHUB_API_KEY from the environment or ~/.claude/.env; without one it exits 3.
 TikHub logs every query and caches responses for 24 hours on its servers, so
 keep confidential topics off it. Other errors exit 1, bad arguments exit 2.
@@ -47,6 +57,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -57,10 +68,25 @@ PRICE = 0.001
 HERE = Path(__file__).resolve().parent
 ACCOUNTS = Path(os.environ.get("TIKHUB_ACCOUNTS", HERE.parent / "x_accounts.json"))
 HANDLES_PER_QUERY = 15        # Twitter caps query length; long from: lists go in batches
+RETRIES = 4                   # TikHub answers HTTP 429 when Twitter is busy, often for a minute or more; free
+RETRY_WAIT = float(os.environ.get("TIKHUB_RETRY_WAIT", 15))
+MAX_CALLS = 100               # paid calls per command; RESEARCH_MAX_CALLS can lower it, never raise it
+MAX_USD = 0.50                # spend per command; RESEARCH_MAX_USD can lower it, never raise it
+PRICES = {                    # US$ a call, from TikHub's get_endpoint_info (2026-12-18); others cost PRICE
+    "/api/v1/twitter/web/fetch_search_timeline": 0.003,
+    "/api/v1/twitter/web_v2/fetch_search_timeline": 0.02,
+    "/api/v1/tikhub/user/get_user_info": 0.0,
+    "/api/v1/linkedin/web_v2/get_user_profile": 0.008,
+    "/api/v1/linkedin/web_v2/get_company_profile": 0.008,
+    "/api/v1/linkedin/web_v2/get_user_posts": 0.05,
+    "/api/v1/linkedin/web_v2/get_post_comments": 0.05,
+}
 
 
 class Fail(Exception):
-    pass
+    def __init__(self, msg, code=None):
+        super().__init__(msg)
+        self.code = code
 
 
 def env_value(name: str) -> str:
@@ -75,36 +101,89 @@ def env_value(name: str) -> str:
     return ""
 
 
+def cap_from_env() -> int:
+    raw = os.environ.get("RESEARCH_MAX_CALLS", "")
+    try:
+        cap = int(raw) if raw else MAX_CALLS
+    except ValueError:
+        cap = MAX_CALLS
+    if cap > MAX_CALLS:
+        print(f"tikhub: the call cap is {MAX_CALLS} at most; using {MAX_CALLS}", file=sys.stderr)
+    return max(1, min(cap, MAX_CALLS))
+
+
+def usd_cap_from_env() -> float:
+    raw = os.environ.get("RESEARCH_MAX_USD", "")
+    try:
+        cap = float(raw) if raw else MAX_USD
+    except ValueError:
+        cap = MAX_USD
+    if cap > MAX_USD:
+        print(f"tikhub: the spending cap is US${MAX_USD:.2f} at most; using US${MAX_USD:.2f}", file=sys.stderr)
+    return max(0.0, min(cap, MAX_USD))
+
+
+def usd(x: float) -> str:
+    s = f"{x:.3f}"
+    return s[:-1] if s.endswith("0") else s
+
+
+def price(path: str) -> float:
+    return PRICES.get(path, PRICE)
+
+
 class Api:
     def __init__(self, key: str, dry: bool):
         self.key, self.dry = key, dry
         self.base = os.environ.get("TIKHUB_BASE", "https://api.tikhub.io")
         self.calls, self.planned = 0, []
+        self.cap, self.usd_cap, self.capped = cap_from_env(), usd_cap_from_env(), None
+        self.spent = 0.0
 
     def get(self, path: str, paid: bool = True, **params) -> dict:
         params = {k: v for k, v in params.items() if v not in (None, "")}
         if self.dry:
             self.planned.append({"path": path, "params": params})
             return {}
+        if paid and self.calls >= self.cap:
+            self.capped = f"the {self.cap}-call cap"     # callers treat {} as "no more data" and keep what they have
+            return {}
+        if paid and self.spent + price(path) > self.usd_cap + 1e-9:
+            self.capped = f"the US${usd(self.usd_cap)} cap"
+            return {}
         url = f"{self.base}{path}?{urllib.parse.urlencode(params)}"
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self.key}", "User-Agent": "research-content"})
-        try:
-            with urllib.request.urlopen(req, timeout=90) as r:
-                body = json.load(r)
-        except urllib.error.HTTPError as e:
-            detail = e.read()[:300].decode(errors="replace")
-            if e.code == 401:
-                raise Fail("TikHub rejected the key (HTTP 401). Check TIKHUB_API_KEY.")
-            if e.code == 402:
-                raise Fail("TikHub: out of paid credit (HTTP 402). Reddit and Twitter calls can't use free credit; top up at tikhub.io.")
-            raise Fail(f"TikHub returned HTTP {e.code} for {path}: {detail}")
-        except urllib.error.URLError as e:
-            raise Fail(f"could not reach TikHub: {e.reason}")
+        for attempt in range(RETRIES + 1):
+            try:
+                with urllib.request.urlopen(req, timeout=90) as r:
+                    body = json.load(r)
+                break
+            except urllib.error.HTTPError as e:
+                if e.code != 429:
+                    self.fail(e, path)
+                if attempt == RETRIES:
+                    raise Fail(f"TikHub stayed busy (HTTP 429) for {path} after {RETRIES} retries over about {RETRY_WAIT * RETRIES * (RETRIES + 1) / 2 / 60:.0f} minutes; try again later")
+                wait = RETRY_WAIT * (attempt + 1)
+                print(f"tikhub: TikHub busy (HTTP 429, not charged); retrying in {wait:.0f}s", file=sys.stderr)
+                time.sleep(wait)
+            except urllib.error.URLError as e:
+                raise Fail(f"could not reach TikHub: {e.reason}")
         if paid:
             self.calls += 1
+            self.spent += price(path)
         if body.get("code") != 200:
             raise Fail(f"TikHub error for {path}: {body.get('message') or body}")
         return body["data"] or {} if "data" in body else body     # the account endpoint has no data wrapper
+
+    @staticmethod
+    def fail(e, path):
+        """Explain an HTTP error from TikHub."""
+        detail = e.read()[:300].decode(errors="replace")
+        if e.code == 401:
+            raise Fail("TikHub rejected the key (HTTP 401). Check TIKHUB_API_KEY.")
+        if e.code == 402:
+            raise Fail("TikHub: out of paid credit (HTTP 402). Reddit and Twitter calls can't use free credit; top up at tikhub.io.")
+        raise Fail(f"TikHub returned HTTP {e.code} for {path}: {detail}", e.code)
 
 
 # --- shared text helpers --------------------------------------------------
@@ -261,6 +340,53 @@ def x_repost(t, links):
     return o
 
 
+def gql_tweet(r):
+    """A post from Twitter's own GraphQL (the web_v2 endpoints) in the shape x_post reads, or None."""
+    r = r.get("tweet") or r if r.get("__typename") == "TweetWithVisibilityResults" else r
+    lg = r.get("legacy")
+    if r.get("__typename") != "Tweet" or not lg:
+        return None
+    user = ((r.get("core") or {}).get("user_results") or {}).get("result") or {}
+    note = (((r.get("note_tweet") or {}).get("note_tweet_results") or {}).get("result") or {})
+    ents = dict(lg.get("entities") or {})
+    if note.get("text"):
+        ents["urls"] = (ents.get("urls") or []) + ((note.get("entity_set") or {}).get("urls") or [])
+    media = (lg.get("extended_entities") or {}).get("media")
+    if media:
+        ents["media"] = media
+    t = {"tweet_id": r.get("rest_id") or lg.get("id_str"), "created_at": lg.get("created_at"),
+         "text": note.get("text") or lg.get("full_text"), "entities": ents,
+         "author": {"screen_name": (user.get("core") or {}).get("screen_name") or (user.get("legacy") or {}).get("screen_name")},
+         "favorites": lg.get("favorite_count"), "retweets": lg.get("retweet_count"), "quotes": lg.get("quote_count"),
+         "replies": lg.get("reply_count"), "views": (r.get("views") or {}).get("count"),
+         "reply_to": lg.get("in_reply_to_status_id_str"), "_full": bool(note.get("text"))}
+    if lg.get("retweeted_status_result"):
+        t["_repost"] = True
+    q = (r.get("quoted_status_result") or {}).get("result")
+    if q:
+        t["quoted"] = gql_tweet(q) or {"tweet_id": lg.get("quoted_status_id_str"), "_gone": True}
+    elif lg.get("quoted_status_id_str"):
+        t["quoted"] = {"tweet_id": lg["quoted_status_id_str"], "_gone": True}
+    return t
+
+
+def gql_timeline(d):
+    """Posts and the next-page cursor from a GraphQL search timeline."""
+    d = d.get("data") or d
+    tl = (((d.get("search_by_raw_query") or {}).get("search_timeline") or {}).get("timeline") or {})
+    posts, cursor = [], None
+    for ins in tl.get("instructions") or []:
+        for e in ins.get("entries") or ([ins["entry"]] if ins.get("entry") else []):
+            c = e.get("content") or {}
+            if c.get("cursorType") == "Bottom":
+                cursor = c.get("value")
+            r = ((c.get("itemContent") or {}).get("tweet_results") or {}).get("result")
+            t = gql_tweet(r) if r else None
+            if t:
+                posts.append(t)
+    return posts, cursor
+
+
 def x_id(s):
     m = re.search(r"status/(\d+)", s)
     if m:
@@ -288,6 +414,7 @@ def x_search(api, links, a):
     tail = " ".join(f"{k}:{v}" for k, v in (("since", a.since), ("until", a.until)) if v)
     batches = [handles[i:i + HANDLES_PER_QUERY] for i in range(0, len(handles), HANDLES_PER_QUERY)] or [[]]
     found, queries = {}, []
+    a.v2 = getattr(a, "v2", False)
     for batch in batches:
         q = a.query
         if batch:
@@ -296,16 +423,29 @@ def x_search(api, links, a):
             q += " " + tail
         queries.append(q)
         cursor = None
-        for _ in range(a.pages):
-            d = api.get("/api/v1/twitter/web/fetch_search_timeline", keyword=q, search_type="Latest", cursor=cursor)
-            for t in d.get("timeline") or []:
-                if t.get("type", "tweet") != "tweet":
-                    continue
-                pid = t.get("tweet_id")
-                if pid not in found:
-                    found[pid] = x_post(t, links)
-            cursor = d.get("next_cursor")
-            if not cursor or len(found) >= a.n * len(batches) or not d.get("timeline"):
+        for page in range(1, a.pages + 1):
+            # the cheap search (US$0.003) stopped answering for a while in Dec 2026; web_v2 (US$0.02)
+            # passes Twitter's GraphQL through and is the fallback for the rest of the command
+            if not a.v2:
+                try:
+                    d = api.get("/api/v1/twitter/web/fetch_search_timeline", keyword=q, search_type="Latest", cursor=cursor)
+                    posts = [t for t in d.get("timeline") or [] if t.get("type", "tweet") == "tweet"]
+                    cursor = d.get("next_cursor")
+                except Fail as e:
+                    if page > 1:                                    # keep the pages already paid for
+                        print(f"tikhub: Twitter search failed on page {page} ({e}); results are partial", file=sys.stderr)
+                        break
+                    if e.code not in (400, 500, 502, 503, 504):
+                        raise
+                    print("tikhub: the cheap Twitter search failed; using web_v2 (US$0.02 a call)", file=sys.stderr)
+                    a.v2 = True
+            if a.v2:
+                d = api.get("/api/v1/twitter/web_v2/fetch_search_timeline", keyword=q, search_type="Latest", cursor=cursor)
+                posts, cursor = gql_timeline(d)
+            for t in posts:
+                if t["tweet_id"] not in found and not t.get("_repost"):      # search is for the poster's own words
+                    found[t["tweet_id"]] = x_post(t, links)
+            if not cursor or len(found) >= a.n * len(batches) or not posts:
                 break
     results = sorted(found.values(), key=lambda p: p["date"] or "", reverse=True)[:a.n]
     quoted = {}
@@ -411,7 +551,7 @@ def x_posts(api, links, a):
                 if d.get("created_at") and d.get("text"):
                     q.update({"text": d["text"], "author": d.get("author") or q.get("author"),
                               "entities": d.get("entities"), "_full": True})
-                elif not api.dry:
+                elif not api.dry and not api.capped:     # at the cap {} means "not fetched", not "deleted"
                     q["_gone"] = True
 
     def mine(t):
@@ -582,6 +722,65 @@ def reddit_thread(api, links, a):
             "deep_replies_not_fetched": hidden}, a.pages + 1
 
 
+# --- LinkedIn ---------------------------------------------------------------
+
+LI = "/api/v1/linkedin/web_v2"
+LI_FALLBACK = "fallback: open it in a browser where you're logged in"
+FALLBACK_CMDS = ("li-profile", "li-posts", "li-comments", "li-company", "x-thread", "x-posts")
+
+
+def li_date(s):
+    return s[:10] if s else None
+
+
+def li_profile(api, links, a):
+    d = api.get(f"{LI}/get_user_profile", url=a.url)
+    if not d.get("name"):
+        raise Fail(f"LinkedIn profile came back empty for {a.url}")
+    cur = d.get("current_company") or {}
+    return {"name": d.get("name"), "headline": d.get("position"), "location": d.get("city") or d.get("location"),
+            "url": d.get("url"), "followers": d.get("followers"),
+            "current": {"title": cur.get("title"), "company": cur.get("name") or d.get("current_company_name")},
+            "experience": [{"title": e.get("title"), "company": e.get("company"), "start": e.get("start_date"),
+                            "end": e.get("end_date")} for e in d.get("experience") or []],
+            "education": [{"school": e.get("title"), "start": e.get("start_year"), "end": e.get("end_year")}
+                          for e in d.get("education") or []],
+            "recent_posts": [{"title": p.get("title"), "url": p.get("link"), "date": li_date(p.get("created_at"))}
+                             for p in d.get("posts") or []]}, 1
+
+
+def li_posts(api, links, a):
+    d = api.get(f"{LI}/get_user_posts", url=a.url, type=a.type)
+    out = []
+    for p in d.get("data") or []:
+        act = p.get("activity") or {}
+        out.append({"url": p.get("url"), "date": li_date(p.get("created_at")), "text": p.get("text"),
+                    "likes": act.get("num_likes"), "comments": act.get("num_comments"), "shares": act.get("num_shares")})
+    return out, 1
+
+
+def li_comments(api, links, a):
+    m = re.search(r"activity[:-](\d+)", a.url) or re.fullmatch(r"(\d+)", a.url)
+    if not m:
+        raise Fail(f"not a LinkedIn post URL: {a.url}")
+    d = api.get(f"{LI}/get_post_comments", urn=m.group(1), page=a.page)
+    out = []
+    for c in d.get("data") or []:
+        who = c.get("commenter") or c.get("author") or {}
+        out.append({"author": who.get("name"), "author_url": who.get("url"), "text": c.get("text"),
+                    "date": li_date(c.get("created_at") or c.get("time")), "replies": len(c.get("replies") or [])})
+    return {"total": d.get("total"), "more": bool(d.get("has_more")), "comments": out}, 1
+
+
+def li_company(api, links, a):
+    d = api.get(f"{LI}/get_company_profile", url=a.url)
+    if not d.get("name"):
+        raise Fail(f"LinkedIn company page came back empty for {a.url}")
+    return {"name": d.get("name"), "url": d.get("url"), "industry": d.get("industries"), "size": d.get("company_size"),
+            "followers": d.get("followers"), "on_linkedin": d.get("employees_in_linkedin"),
+            "website": d.get("website"), "about": d.get("about")}, 1
+
+
 def balance(api, links, a):
     d = api.get("/api/v1/tikhub/user/get_user_info", paid=False)
     u = d.get("user_data") or {}
@@ -643,6 +842,24 @@ def main(argv=None) -> int:
     s.add_argument("--pages", type=int, default=1, help="pages of replies")
     s.set_defaults(fn=x_thread)
 
+    s = sub.add_parser("li-profile", parents=[common])
+    s.add_argument("url", help="profile URL")
+    s.set_defaults(fn=li_profile)
+
+    s = sub.add_parser("li-posts", parents=[common])
+    s.add_argument("url", help="profile URL")
+    s.add_argument("--type", choices=["posts", "comments", "reactions"], default="posts")
+    s.set_defaults(fn=li_posts)
+
+    s = sub.add_parser("li-comments", parents=[common])
+    s.add_argument("url", help="post URL")
+    s.add_argument("--page", type=int, default=1)
+    s.set_defaults(fn=li_comments)
+
+    s = sub.add_parser("li-company", parents=[common])
+    s.add_argument("url", help="company page URL")
+    s.set_defaults(fn=li_company)
+
     s = sub.add_parser("balance", parents=[common])
     s.set_defaults(fn=balance)
 
@@ -660,21 +877,33 @@ def main(argv=None) -> int:
     try:
         result, most = a.fn(api, links, a)
     except Fail as e:
+        if api.capped:                  # the cap emptied the response; the "error" is ours, not the source's
+            when = " before the first call" if not api.calls else ""
+            print(f"tikhub: stopped at {api.capped}{when}; --max-usd and --max-calls can go up to US$0.50 and 100",
+                  file=sys.stderr)
+            return 1
         print(e, file=sys.stderr)
+        if a.cmd in FALLBACK_CMDS:
+            print(LI_FALLBACK, file=sys.stderr)
         if api.calls:
-            print(f"tikhub: {api.calls} paid calls before the error, about US${api.calls * PRICE:.3f}", file=sys.stderr)
+            print(f"tikhub: {api.calls} paid calls before the error, about US${api.spent:.3f}", file=sys.stderr)
         return 1
     try:
         sys.stdout.reconfigure(encoding="utf-8")      # Windows consoles default to a code page
     except AttributeError:
         pass
     if a.dry_run:
+        dear = max((price(r["path"]) for r in api.planned), default=PRICE)
         print(json.dumps({"first_requests": api.planned, "most_paid_calls": most,
-                          "most_cost_usd": round(most * PRICE, 3)}, ensure_ascii=False, indent=1))
+                          "most_cost_usd": round(most * dear, 3)}, ensure_ascii=False, indent=1))
         return 0
     print(json.dumps(result, ensure_ascii=False, indent=1))
     if api.calls:
-        print(f"tikhub: {api.calls} paid calls, about US${api.calls * PRICE:.3f}", file=sys.stderr)
+        print(f"tikhub: {api.calls} paid calls, about US${api.spent:.3f}", file=sys.stderr)
+    if api.capped:
+        print(f"tikhub: stopped at {api.capped}; results are partial", file=sys.stderr)
+    elif a.cmd in ("li-posts", "li-comments") and not (result.get("comments") if isinstance(result, dict) else result):
+        print(f"tikhub: LinkedIn returned nothing; {LI_FALLBACK}", file=sys.stderr)
     return 0
 
 

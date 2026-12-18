@@ -12,8 +12,9 @@ metadata:
   - Python 3
   - yt-dlp (for YouTube)
   - transcribe skill + GROQ_API_KEY (optional, for videos without captions)
+  - SERPER_API_KEY (optional, for Google)
   - SERPAPI_API_KEY (optional)
-  - TIKHUB_API_KEY (optional, paid, for Reddit and Twitter)
+  - TIKHUB_API_KEY (optional, paid, for Reddit, Twitter and LinkedIn)
   provenance:
     author: aksaeri
     written: 2026-04
@@ -26,6 +27,9 @@ metadata:
 
 Find what an ordinary search buries, and let the user steer. The output is a
 numbered list of leads, not a scored report or an essay.
+
+For one search on one source (Google, Twitter, Reddit, LinkedIn, papers, YouTube),
+run `$PY $C/research_cli.py COMMAND` instead (`-h` lists the commands); it runs these same scripts.
 
 ```
 map  →  scouts (parallel, independent)  →  gather  →  steer  →  more scouts …
@@ -130,11 +134,12 @@ Keep going until the user says stop.
 | HN, forums | `site:news.ycombinator.com` or `site:<forum domain>`; WebFetch the thread itself. |
 | Reddit | Through TikHub (below): `$PY $C/tikhub.py reddit-search "query" [--subreddit NAME] [--comments] [--sort new\|top] [--time year]` finds posts, or comments with `--comments`; `reddit-thread URL` gives the post and its comments with depth and parent. Scope to named subreddits where you can; Reddit-wide search is noisy. Reddit blocks WebFetch, old.reddit, the `.json` endpoints and a real browser, so don't try those or Claude in Chrome. Without a TikHub key (exit 3), find threads with `site:reddit.com/r/<name>` and return them as `unopened`; the user can save a thread's text to a file for a scout to read. |
 | Twitter | Through TikHub. Search a circle of accounts, not all of Twitter: `x_accounts.json` holds groups of handles the user picked. `$PY $C/tikhub.py x-search "query" --group NAME [--since YYYY-MM-DD]` uses Twitter's own search, which matches only the poster's words. `x-scan "query" --group NAME --since …` reads each account's recent posts and also matches the post they quote or repost: use it for "what are people saying about X", where the substance is often a screenshot with a one-word comment. `x-thread URL` gives a post in full and its replies; `x-posts HANDLE -n 50` an account's own latest posts, its self-threads and the reactions it reposted. Text in screenshots isn't read yet: say a lead's substance is in its image when it is. |
-| TikHub | A paid third-party API (tikhub.io) that reads Reddit and Twitter. About US$0.001 a call; every command prints its call count on stderr and takes `--dry-run`. Keep a round to about 50 calls unless the user says otherwise; an x-scan costs one call per account per 20 posts. TikHub logs every query and caches responses for 24 hours, so keep confidential topics off it. Exit 3 means no key: skip it. |
+| LinkedIn | Find people and companies with `$PY $C/research_cli.py linkedin-find "name employer"` (Google through Serper), then read them through TikHub: `$PY $C/research_cli.py linkedin-profile URL` (jobs with dates, education, recent posts), `linkedin-posts URL`, `linkedin-comments POST_URL`, `linkedin-company URL`. There is no LinkedIn people search. If a read fails or is thin, the fallback is to open the URL in a browser where the user is logged in. |
+| TikHub | A paid third-party API (tikhub.io) that reads Reddit, Twitter and LinkedIn. Most calls cost US$0.001; Twitter search US$0.003 (US$0.02 on its fallback endpoint); LinkedIn profiles and company pages US$0.008, posts lists and comments US$0.05. Every command prints its cost on stderr, takes `--dry-run`, and stops at 100 calls or US$0.50. Keep a round to about 50 calls unless the user says otherwise; an x-scan costs one call per account per 20 posts. TikHub logs every query and caches responses for 24 hours, so keep confidential topics off it. When Twitter is busy TikHub answers HTTP 429, which costs nothing; the helper retries for up to about 2½ minutes and says so on stderr, so give it time. If x-search still fails, use x-scan, which reads timelines through a different route. Exit 3 means no key: skip it. |
 | YouTube search | `$PY $C/youtube_search.py "query" -n 15` → id, title, channel, minutes, views. Search in the video's language. |
 | YouTube transcript | `$PY $C/youtube_transcript.py VIDEO_ID [--lang en,id]` → captions in whatever language the video has; falls back to Whisper when there are none (videos up to 90 minutes). Text comes back in the original language. |
 | Scholarly works | `$PY $C/openalex.py search "question in plain words" [--from-year Y] [--sort cited]`; `--keyword` for names and exact phrases; `cites W…` and `refs W…` walk citations. `oa_url` is free full text. |
-| Google / Scholar | `$PY $C/serpapi.py google|scholar "query" [--hl id --gl id]`. Exit 3 means no key: skip it and use WebSearch. |
+| Google / Scholar / news | `$PY $C/research_cli.py google "query" [--scholar\|--news\|--places] [--site example.com] [--gl id --hl id]` (Serper, one credit per ten results). `$PY $C/serpapi.py` does the same through SerpApi for anyone with that key. Exit 3 means no key: skip it and use WebSearch. |
 | Trusted blogs | `blogs.json`: blogs the user trusts, by cluster (`ai`, `general`). If the request touches a cluster, give one scout `site:<domain> <2-5 word topic>` across every blog in it. One hit here outweighs several elsewhere. |
 | Local library | Not built yet: a local store of full-text papers and RSS archives. When it exists, its search command goes here. |
 
