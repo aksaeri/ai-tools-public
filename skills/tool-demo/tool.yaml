@@ -9,7 +9,12 @@ surfaces:
     verdict: caveat
     reasons:
     - the page and brief work anywhere; the videos need the generate-video skill, which needs ffmpeg and Google Chrome
-media: []
+media:
+- video: demo/video/tool-demo.mp4
+  poster: demo/video/tool-demo.jpg
+  captions: demo/video/tool-demo.vtt
+  sound: true
+  caption: How it works, in about a minute. Subtitles are behind the player's CC button.
 brief: demo/tool-demo-brief.md
 requires:
 - Python 3

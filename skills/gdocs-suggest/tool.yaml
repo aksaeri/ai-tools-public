@@ -9,6 +9,11 @@ how_i_use_it: |
   - small fixes come as suggestions I accept or reject
   - questions come as comments starting [Claude]
 media:
+- video: demo/video/gdocs-suggest.mp4
+  poster: demo/video/gdocs-suggest.jpg
+  captions: demo/video/gdocs-suggest.vtt
+  sound: true
+  caption: "How it works, in about a minute. Subtitles are behind the player's CC button."
 - image: demo/before.png
   caption: A made-up workshop summary, before Claude's review.
 - image: demo/after.png

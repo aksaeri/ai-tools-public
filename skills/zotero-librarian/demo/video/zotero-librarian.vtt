@@ -1,0 +1,56 @@
+WEBVTT
+
+1
+00:00:02.400 --> 00:00:06.350
+Ever heard about a paper in a talk, or seen
+a link to a report, and meant to add it
+
+2
+00:00:06.400 --> 00:00:07.536
+to Zotero later?
+
+3
+00:00:08.586 --> 00:00:13.596
+With zotero-librarian, you give Claude
+whatever you have, like a DOI, a link or a
+
+4
+00:00:13.646 --> 00:00:15.916
+title, and say: add this to Zotero.
+
+5
+00:00:17.366 --> 00:00:21.756
+When there's a clean identifier, it looks
+the item up in the official sources, so
+
+6
+00:00:21.806 --> 00:00:23.307
+the record is exact.
+
+7
+00:00:24.957 --> 00:00:29.247
+When there isn't, a helper reads the source
+itself, and works out the right type and authors.
+
+8
+00:00:31.097 --> 00:00:35.227
+Either way, it checks the fields, skips
+anything you already have, and adds it to
+
+9
+00:00:35.277 --> 00:00:37.087
+your library or a shared group one.
+
+10
+00:00:38.937 --> 00:00:43.697
+It adds the abstract too, or a short summary,
+clearly labelled, when there isn't one.
+
+11
+00:00:45.947 --> 00:00:50.457
+So now you can save a reference the
+moment you hear about it, and find a clean
+
+12
+00:00:50.507 --> 00:00:52.197
+record waiting in Zotero.

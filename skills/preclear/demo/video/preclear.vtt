@@ -1,0 +1,75 @@
+WEBVTT
+
+1
+00:00:01.000 --> 00:00:05.010
+Getting close to the context limit and
+want a fresh start, but don't want to lose
+
+2
+00:00:05.060 --> 00:00:06.400
+track of what you've been working on?
+
+3
+00:00:06.850 --> 00:00:10.980
+Clearing keeps your context lean, but
+it also drops everything you were in the
+
+4
+00:00:11.030 --> 00:00:14.640
+middle of. On a long-running
+project, that's a lot to lose.
+
+5
+00:00:15.890 --> 00:00:19.790
+So before you clear, you say:
+preclear, and Claude gets ready.
+
+6
+00:00:20.840 --> 00:00:22.730
+It looks for 2 kinds of open work.
+
+7
+00:00:22.780 --> 00:00:25.270
+First, what's unsettled
+in the conversation:
+
+8
+00:00:25.320 --> 00:00:28.610
+decisions you haven't made yet,
+and work that's only half done.
+
+9
+00:00:29.560 --> 00:00:33.970
+Second, anything still running or waiting
+on a reply, so it can stop what should
+
+10
+00:00:34.020 --> 00:00:35.910
+stop, and note what keeps going.
+
+11
+00:00:37.160 --> 00:00:39.050
+It writes each one down in a file:
+
+12
+00:00:39.100 --> 00:00:42.871
+where it stands, what to do next,
+and what should bring it back.
+
+13
+00:00:44.720 --> 00:00:46.391
+Then it tells you it's safe to clear.
+
+14
+00:00:47.641 --> 00:00:52.891
+After the clear, a small hook reads that
+file into the new session, so it knows what
+
+15
+00:00:52.941 --> 00:00:53.741
+was still open.
+
+16
+00:00:55.391 --> 00:01:00.331
+So now you can keep your context lean on a
+long project, without dropping the threads.

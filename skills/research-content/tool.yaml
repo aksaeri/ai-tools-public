@@ -14,7 +14,12 @@ surfaces:
     reasons:
     - needs yt-dlp installed inside Cowork's virtual machine for YouTube
     - calls outside services, so network access must be allowed for your workspace
-media: []
+media:
+  - video: demo/video/research-content.mp4
+    poster: demo/video/research-content.jpg
+    captions: demo/video/research-content.vtt
+    sound: true
+    caption: "How it works, in about a minute. Subtitles are behind the player's CC button."
 brief: demo/research-content-brief.md
 requires:
 - 'Optional: the research skill (also on this site), for Google, Twitter, Reddit, LinkedIn, papers and YouTube. It has its own keys and costs'

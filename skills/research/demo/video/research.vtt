@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:01.600 --> 00:00:06.070
+Need Claude to check one source, like
+Google, a Reddit thread, or what a set of
+
+2
+00:00:06.120 --> 00:00:07.402
+Twitter accounts said this week?
+
+3
+00:00:08.652 --> 00:00:11.902
+Without help, Claude will often just
+tell you it can't read that site.
+
+4
+00:00:13.512 --> 00:00:15.802
+research gives Claude one
+command for all of them:
+
+5
+00:00:15.852 --> 00:00:19.552
+Google, Twitter, Reddit,
+LinkedIn, papers and YouTube.
+
+6
+00:00:21.402 --> 00:00:26.572
+Every source answers in JSON, so Claude
+can use the results straight away, and so
+
+7
+00:00:26.622 --> 00:00:28.942
+can other skills, like research-content.
+
+8
+00:00:30.592 --> 00:00:35.042
+The keys load themselves, and every
+request stops at a spending cap.
+
+9
+00:00:36.692 --> 00:00:39.272
+Which sources you get depends
+on the keys you've set up.
+
+10
+00:00:41.022 --> 00:00:43.462
+So now you can ask for one
+source, and just get it.

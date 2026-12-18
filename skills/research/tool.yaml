@@ -4,7 +4,12 @@ order: 4.5
 summary: One command that lets Claude search Google, Twitter, Reddit, LinkedIn, papers and YouTube directly, with its own keys and a spending cap on every request.
 how_i_use_it: |
   I built this because my Claude sessions kept writing their own wrappers and hunting for API keys whenever they needed one source: Google results, Reddit threads, or what the Twitter accounts I follow are saying about a new AI release. Now any session runs one command, and no single request can spend more than 50 cents.
-media: []
+media:
+  - video: demo/video/research.mp4
+    poster: demo/video/research.jpg
+    captions: demo/video/research.vtt
+    sound: true
+    caption: "How it works, in about a minute. Subtitles are behind the player's CC button."
 brief: demo/research-brief.md
 requires:
 - A Python 3 install

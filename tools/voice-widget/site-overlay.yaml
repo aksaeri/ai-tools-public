@@ -4,3 +4,9 @@ art_title: Hurried copy, light
 links:
 - label: Try the live demo
   href: https://voice.aksaeri.com/
+media:
+- video: demo/video/voice-widget.mp4
+  poster: demo/video/voice-widget.jpg
+  captions: demo/video/voice-widget.vtt
+  sound: true
+  caption: "How it works, in about a minute. Subtitles are behind the player's CC button."

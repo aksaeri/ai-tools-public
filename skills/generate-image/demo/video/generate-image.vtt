@@ -1,0 +1,61 @@
+WEBVTT
+
+1
+00:00:02.000 --> 00:00:06.830
+Need a picture, like a scene, an avatar
+or some card art, and don't want to leave
+
+2
+00:00:06.880 --> 00:00:08.100
+Claude to go and make it?
+
+3
+00:00:08.550 --> 00:00:10.300
+With generate-image, you just ask.
+
+4
+00:00:10.350 --> 00:00:15.060
+Claude writes the prompt and sends it to
+one of Google's Gemini image models, or you
+
+5
+00:00:15.110 --> 00:00:15.810
+could roll your own.
+
+6
+00:00:16.860 --> 00:00:20.970
+It looks at the picture before showing
+you, and tells you what it cost, usually
+
+7
+00:00:21.020 --> 00:00:22.060
+about 4 cents.
+
+8
+00:00:23.510 --> 00:00:28.480
+For a series that has to match, it keeps
+one style across every picture, and can
+
+9
+00:00:28.530 --> 00:00:31.210
+work from reference images
+to keep a character the same.
+
+10
+00:00:32.660 --> 00:00:37.080
+It can also edit a picture you give it, or
+hand one back with a transparent background.
+
+11
+00:00:38.530 --> 00:00:40.580
+Diagrams and charts it leaves alone:
+
+12
+00:00:40.630 --> 00:00:44.600
+Claude draws those itself, so
+the words in them come out exact.
+
+13
+00:00:46.270 --> 00:00:49.821
+So now you can get the picture you
+need without leaving the conversation.

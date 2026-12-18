@@ -13,7 +13,12 @@ surfaces:
     verdict: caveat
     reasons:
     - not yet tested in Cowork, and it needs the session-start hook to read the file back
-media: []
+media:
+  - video: demo/video/preclear.mp4
+    poster: demo/video/preclear.jpg
+    captions: demo/video/preclear.vtt
+    sound: true
+    caption: "How it works, in about a minute. Subtitles are behind the player's CC button."
 brief: demo/preclear-brief.md
 art: demo/art.webp
 art_title: One long stall

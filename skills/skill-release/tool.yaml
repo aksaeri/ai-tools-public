@@ -4,7 +4,12 @@ order: 3
 summary: Checks a skill you want to share for private details, like machine names or your email, then copies a cleaned version into a public repo.
 how_i_use_it: |
   I wanted to publish skills I'd built privately, which were full of my own setup and private details. This skill cleans a skill up and gets it ready to publish. I read the changes before anything goes public.
-media: []
+media:
+- video: demo/video/skill-release.mp4
+  poster: demo/video/skill-release.jpg
+  captions: demo/video/skill-release.vtt
+  sound: true
+  caption: How it works, in about a minute. Subtitles are behind the player's CC button.
 brief: demo/skill-release-brief.md
 surfaces:
   cowork:

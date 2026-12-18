@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:02.600 --> 00:00:06.350
+Ever had a friend ask what one of your tools
+does, and how they could build their own?
+
+2
+00:00:07.110 --> 00:00:12.550
+Screenshots leak names and inboxes, and the real
+answer is scattered across code and old chats.
+
+3
+00:00:14.000 --> 00:00:18.490
+With tool-demo, Claude reads the tool,
+asks you how you actually use it, and lists
+
+4
+00:00:18.540 --> 00:00:19.230
+what it's for.
+
+5
+00:00:20.880 --> 00:00:23.680
+It writes a page, and a brief
+someone could rebuild it from.
+
+6
+00:00:25.530 --> 00:00:30.100
+Then it has short videos made, like this
+one, with every screen drawn from invented
+
+7
+00:00:30.150 --> 00:00:32.230
+data, so nothing private can show.
+
+8
+00:00:34.080 --> 00:00:37.311
+You react to the first video, and
+the rest follow in the same look.
+
+9
+00:00:38.961 --> 00:00:44.191
+Before anything goes out, it checks the page,
+the brief and every frame for private details.
+
+10
+00:00:46.041 --> 00:00:49.231
+So now you can show people what you've
+built, and they can make their own.

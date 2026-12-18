@@ -1,0 +1,63 @@
+WEBVTT
+
+1
+00:00:01.000 --> 00:00:04.010
+Built a skill you'd like to share,
+but it's full of your own setup:
+
+2
+00:00:04.060 --> 00:00:07.440
+machine names, folders,
+colleagues, your email?
+
+3
+00:00:08.490 --> 00:00:13.630
+Making your working copy public would
+publish all of that, and its history too.
+
+4
+00:00:14.880 --> 00:00:20.090
+With skill-release, you keep working privately,
+and publish a cleaned copy when you ask.
+
+5
+00:00:21.340 --> 00:00:26.530
+It checks every file against your own list
+of private details, and for anything that
+
+6
+00:00:26.580 --> 00:00:29.440
+looks like an email, a
+key or a private address.
+
+7
+00:00:30.690 --> 00:00:35.700
+Anything it finds blocks the release until
+you swap that text in the public copy or
+
+8
+00:00:35.750 --> 00:00:36.660
+leave the file out.
+
+9
+00:00:38.110 --> 00:00:40.360
+It also tells you where
+the skill will run:
+
+10
+00:00:40.410 --> 00:00:43.031
+Claude Code, Cowork or Claude chat.
+
+11
+00:00:44.281 --> 00:00:48.591
+Then it copies the clean version into
+your public repo, and you read the changes
+
+12
+00:00:48.641 --> 00:00:50.151
+before anything is pushed.
+
+13
+00:00:52.401 --> 00:00:55.671
+So now you can share what you've
+built without sharing your setup.
