@@ -1,6 +1,6 @@
 # research-content: a brief for rebuilding it
 
-This describes a Claude Code skill that finds what an ordinary web search buries, and lets you steer where it looks next. It describes behaviour and decisions, so you can rebuild it for your own setup. The original is a SKILL.md, three short task guides, and small Python helpers for sources that web search handles badly, with one command in front of them all.
+This describes a Claude Code skill that finds what an ordinary web search buries, and lets you steer where it looks next. It describes behaviour and decisions, so you can rebuild it for your own setup. The original is a SKILL.md, three short task guides and a list of blogs. The sources that web search handles badly come from a separate skill, research, which puts them all behind one command.
 
 ## What it does
 
@@ -27,6 +27,8 @@ map  →  scouts (in parallel, independent)  →  gather  →  you steer  →  m
 
 ## Sources web search handles badly
 
+These come from the research skill, installed separately. Without it, the scouts use web search and fetch only.
+
 | Source | How the original gets at it |
 |---|---|
 | YouTube | `yt-dlp` search, then the captions, so a scout can find the timestamp. Videos without captions can be transcribed. |
@@ -50,13 +52,12 @@ The task guides cover three common shapes of request: scholarship, buying or cho
 ## What you need
 
 - Claude Code (or Cowork) with web search, web fetch and subagents.
-- Python 3, and `yt-dlp` for YouTube.
-- Optional keys: Serper or SerpAPI for Google, TikHub (paid) for Reddit, Twitter and LinkedIn, and a speech-to-text service for videos without captions.
+- Optional: the research skill, with its own keys (Serper for Google; TikHub, paid, for Reddit, Twitter and LinkedIn) and Python 3.
 
 ## Rebuilding it
 
 - Start with the map, the scouts and the lead format, using only web search and fetch. That's most of the value.
-- Add one source helper at a time, in the order your topics need them. YouTube captions are usually the first.
+- Add sources one at a time, in the order your topics need them, as commands the scouts can call. YouTube captions are usually the first.
 - Keep the account list and the blog list as plain files you edit, separate from the instructions.
 
 ## Reference code
@@ -64,6 +65,6 @@ The task guides cover three common shapes of request: scholarship, buying or cho
 The published skill is the reference implementation: [research-content on GitHub](https://github.com/aksaeri/ai-tools-public/tree/main/skills/research-content/skills/research-content). Start from it and change what your setup needs. Where to look:
 
 - `SKILL.md`: the loop, what each scout must bring back, and the sources web search handles badly.
-- `components/`: one small client per source (`openalex.py` for papers and citations, `serpapi.py`, `youtube_search.py` and `youtube_transcript.py`, `serper.py` for Google, `tikhub.py` for Twitter, Reddit and LinkedIn). `research_cli.py` puts them all behind one command, with a cost cap on every run.
 - `tasks/`: extra instructions for buying decisions, scholarship and local-language research.
-- `x_accounts.json` and `blogs.json`: example lists of accounts and blogs to watch; replace them with your own.
+- `blogs.json`: an example list of blogs to search by site; replace it with your own.
+- The source scripts and the Twitter account list are in the [research skill](https://github.com/aksaeri/ai-tools-public/tree/main/skills/research/skills/research).

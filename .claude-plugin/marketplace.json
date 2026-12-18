@@ -28,6 +28,11 @@
       "description": "Sends several search agents out at once, each looking somewhere different, and brings back specific leads: videos with timestamps, forum comments, papers, Twitter posts. You say which to follow up."
     },
     {
+      "name": "research",
+      "source": "./skills/research",
+      "description": "One command that lets Claude search Google, Twitter, Reddit, LinkedIn, papers and YouTube directly, with its own keys and a spending cap on every request."
+    },
+    {
       "name": "writing-for-humans",
       "source": "./skills/writing-for-humans",
       "description": "Makes Claude decide what matters before it writes, so the result is plain and sounds like you. A scanner catches the tics that make writing sound like an AI wrote it."

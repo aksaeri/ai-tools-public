@@ -280,9 +280,32 @@ def findsess():
     return svg("".join(b), "A half-remembered description is searched against many past sessions, and one checked match comes back with its project, session, evidence and the command to resume it.")
 
 
+# --- research: one command, six sources, results back as JSON under a spending cap ---------
+def researchcmd():
+    b = ['<rect class="s-box" x="30" y="190" width="200" height="56" rx="10"/>',
+         '<text class="s-mono" x="46" y="223" style="font-size:13px">$ research google …</text>',
+         lab(130, 276, "One command")]
+    names = ["Google", "Twitter", "Reddit", "LinkedIn", "Papers", "YouTube"]
+    for i, n in enumerate(names):
+        y = 42 + i * 62
+        b.append(arrow(235, 218, 292, y + 20))
+        b.append(f'<rect class="s-paper" x="300" y="{y}" width="170" height="40" rx="8"/>')
+        b.append(f'<text class="s-lab" x="385" y="{y + 26}" text-anchor="middle" style="font-size:14px">{n}</text>')
+        b.append(arrow(475, y + 20, 548, 150 + i * 22))
+    b.append('<rect class="s-box" x="555" y="110" width="210" height="190" rx="10"/>')
+    rows = [(0, "{"), (1, '"title": …'), (1, '"url": …'), (1, '"date": …'), (0, "}, {"), (1, "…")]
+    for i, (ind, r) in enumerate(rows):
+        b.append(f'<text class="s-mono" x="{575 + ind * 18}" y="{142 + i * 26}" style="font-size:13px">{r}</text>')
+    b.append(lab(660, 330, "Results as JSON"))
+    b.append('<rect class="s-paper" x="555" y="360" width="210" height="14" rx="7"/>')
+    b.append('<rect class="s-tint" x="555" y="360" width="84" height="14" rx="7"/>')
+    b.append('<text class="s-tag" x="660" y="398" text-anchor="middle" style="font-size:12px">Stops at 100 calls or US$0.50</text>')
+    return svg("".join(b), "One research command reaches six sources (Google, Twitter, Reddit, LinkedIn, papers and YouTube) and returns the results as JSON, stopping at 100 paid calls or 50 US cents per request.")
+
+
 for slug, fn in [("gdocs-suggest", gdocs), ("zotero-librarian", zotero), ("skill-release", release),
                  ("research-content", research), ("writing-for-humans", writing), ("preclear", preclear),
-                 ("find-session", findsess)]:
+                 ("find-session", findsess), ("research", researchcmd)]:
     (OUT / slug / "demo").mkdir(parents=True, exist_ok=True)
     (OUT / slug / "demo" / "header.svg").write_text(fn())
     print("wrote", OUT / slug / "demo" / "header.svg")

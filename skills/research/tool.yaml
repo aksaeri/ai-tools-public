@@ -1,6 +1,18 @@
 title: research
-summary: Search Google, Twitter, Reddit, LinkedIn, OpenAlex papers and YouTube from one command, with keys loaded for you and a cap of 100 calls or US$0.50 per request.
-how_i_use_it: 'TODO: a paragraph in the author''s own words.'
-endorsement: ''
+header: demo/header.svg
+order: 4.5
+summary: One command that lets Claude search Google, Twitter, Reddit, LinkedIn, papers and YouTube directly, with its own keys and a spending cap on every request.
+how_i_use_it: |
+  I built this because my Claude sessions kept writing their own wrappers and hunting for API keys whenever they needed one source: Google results, Reddit threads, or what the Twitter accounts I follow are saying about a new AI release. Now any session runs one command, and no single request can spend more than 50 cents.
 media: []
-brief: ''
+brief: demo/research-brief.md
+requires:
+- A Python 3 install
+- A TikHub API key (tikhub.io, paid; US$0.001 to US$0.05 a call, by source) for Twitter, Reddit and LinkedIn
+- A Serper API key (serper.dev; one credit a search) for Google and for finding LinkedIn pages
+- 'Optional: yt-dlp for YouTube, an OpenAlex key for more paper searches a day, and the transcribe skill with a Groq key for videos without captions'
+links:
+- label: 'To scout a topic from several angles at once: research-content'
+  href: ../research-content/
+art: demo/art.webp
+art_title: Halftone packing, night

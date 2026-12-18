@@ -17,9 +17,9 @@ surfaces:
 media: []
 brief: demo/research-content-brief.md
 requires:
-- 'Optional: a TikHub API key (paid), to search Reddit and Twitter and read LinkedIn pages'
-- 'Optional: a Serper API key, for Google web, news, Scholar and places, and to find LinkedIn pages'
-- 'Optional: a SerpAPI key, for search results from other countries'
-- 'Optional: a Groq API key, through the transcribe skill, for videos without captions'
+- 'Optional: the research skill (also on this site), for Google, Twitter, Reddit, LinkedIn, papers and YouTube. It has its own keys and costs'
+links:
+- label: 'The command its scouts use for each source: research'
+  href: ../research/
 art: demo/art.webp
 art_title: Doorway, cream
