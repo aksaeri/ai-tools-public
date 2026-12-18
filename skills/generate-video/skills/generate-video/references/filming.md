@@ -70,7 +70,7 @@ Check: is it the subject and action asked for, does anything deform (hands, face
 | `wan` | Alibaba's HappyWan (December 2026), the successor to Wan 3.0, which rated top for text-to-video in the Artificial Analysis comparison. Clips up to 45 s; 1:1, 4:3, 3:4 and 21:9 shapes; follows a several-step action from a starting picture well. Takes scenes Omni refuses (an arrest, for one) | Costs more than Omni at 720p |
 | `seedance` | Top-rated for realistic people and for image-to-video | Two to three times the price; 720p at most |
 
-Other OpenRouter models work by full id, such as `alibaba/wan-3.0` (the older Wan), `bytedance/seedance-2.5-flash` (a cheaper Seedance) or `black-forest-labs/flux-3-1-video`. `--dry-run` checks the length, size and shape against what the model allows and shows the price where it is per second.
+Other OpenRouter models work by full id, such as `meta/muse-video-2` (top of the public leaderboards in December 2026, 8 cents a second at 720p, clips up to 30 s; in one test it put two lines of dialogue exactly where the prompt timed them), `alibaba/wan-3.0` (the older Wan), `bytedance/seedance-2.5-flash` (a cheaper Seedance) or `black-forest-labs/flux-3-1-video`. `--dry-run` checks the length, size and shape against what the model allows and shows the price where it is per second.
 
 ## Limits
 

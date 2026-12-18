@@ -205,9 +205,29 @@ export function checkOpenRouter(a, model, listing) {
   const frames = m.supported_frame_images || [];
   if (a.image && !frames.includes("first_frame")) throw new Error(`${m.name} cannot start from an image.`);
   if (a.lastFrame && !frames.includes("last_frame")) throw new Error(`${m.name} cannot end on a given image.`);
-  const sku = m.pricing_skus || {};
-  const perSecond = sku[`duration_seconds_with_audio_${a.resolution}`] ?? sku[`duration_seconds_${a.resolution}`] ?? sku.duration_seconds_with_audio ?? sku.duration_seconds;
-  return { estimate: perSecond ? round(Number(perSecond) * a.seconds, 4) : null, audio: m.generate_audio === true };
+  const perSecond = perSecondPrice(m.pricing_skus || {}, a.resolution, a.aspect);
+  return { estimate: perSecond ? round(perSecond * a.seconds, 4) : null, audio: m.generate_audio === true };
+}
+
+// USD a second of video from OpenRouter's price fields, which each provider names
+// its own way. Token-priced models (Seedance) are estimated at 24 frames a second
+// and 1,024 pixels a token. null when the price can't be read.
+export function perSecondPrice(sku, resolution, aspect = "16:9") {
+  const r = resolution.toLowerCase();
+  const usd = [`duration_seconds_with_audio_${r}`, `duration_seconds_${r}`, `video_output_seconds_${r}`,
+    "duration_seconds_with_audio", "duration_seconds", "video_output_seconds"].map((k) => sku[k]).find((v) => v !== undefined);
+  if (usd !== undefined) return Number(usd);
+  const cents = [`cents_per_second_output_high_${r}`, `cents_per_second_output_${r}`, `cents_per_video_output_second_${r}`,
+    "cents_per_second_output", "cents_per_video_output_second"].map((k) => sku[k]).find((v) => v !== undefined);
+  if (cents !== undefined) return Number(cents) / 100;
+  const perToken = sku[`video_tokens_${r}`] ?? sku.video_tokens;
+  const short = { "360p": 360, "480p": 480, "720p": 720, "1080p": 1080 }[r];
+  if (perToken !== undefined && short) {
+    const [w, h] = aspect.split(":").map(Number);
+    const long = Math.round((short * Math.max(w, h)) / Math.min(w, h));
+    return (Number(perToken) * short * long * 24) / 1024;
+  }
+  return null;
 }
 
 export function openRouterBody(a, model, audio) {

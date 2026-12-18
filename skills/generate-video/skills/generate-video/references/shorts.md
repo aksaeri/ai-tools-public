@@ -28,6 +28,7 @@ node scripts/film.js "$(cat prompts/07.txt)" --seconds 12 --aspect 9:16 --resolu
 |---|---|---|
 | `omni` (default) | $0.83 at 720p, $0.28 at 360p | Sharp, good speech, follows timed beats closely. Refused an arrest scene twice (no charge). |
 | `wan` (HappyWan) | $0.60 at 480p, $1.20 at 720p | Took the scene Omni refused; bigger, more period hair and props. Speech timing drifts by a second or so. |
+| `meta/muse-video-2` | $0.96 at 720p | Top of the leaderboards. Put both lines exactly on their timed beats, with the most saturated, most exaggerated period look. Its "smash cut" came out as a burnt-out white flash. |
 
 Run `--dry-run` first for the price. Make one take; review it before making another, since most fixes are cheaper in the edit.
 

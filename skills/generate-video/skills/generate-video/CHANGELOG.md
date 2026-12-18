@@ -6,6 +6,7 @@
 - **`data-end`** on `<audio>` and `<video>`: the sound stops there (with a 0.1 s fade), and a video holds that frame. The preview honours it too.
 - **Fixed: a black first frame.** A render whose first frame shows a video clip could come out with that frame black, because the browser's first screenshot sometimes missed the clip's picture. The renderer now waits until each clip frame is on screen and warms up before the first capture.
 - **Fixed:** `--sheet` and `--strip` on a finished video no longer end on a blank tile when its sound runs past its last picture.
+- **Dry runs price more models:** `film.js --dry-run` now reads each provider's price fields (per second, in cents, or per video token), so Meta's Muse Video 2, FLUX and Seedance get an estimate too.
 - **`sfx.js make sting`**: the end-card sting (three rising notes, a chord and a sparkle, then a breath under the flash).
 
 ## 2026-12-18, later
