@@ -1,5 +1,11 @@
 # generate-video changelog
 
+## 2026-12-18
+
+- **Voice-only videos no longer crunch.** The master level is now chosen per video (`--loudness auto`, the default): -14 LUFS when there is music, -16 for a voice alone, and quieter (down to -18) when reaching that would make the limiter take more than 1 dB off the loudest peak. A listener heard distortion on loud syllables of a voice-only video mastered to -14, where the limiter was cutting 2 to 4 dB. `render.js` now reports `loudness_target`, `loudness_how` and `limiter_db`, and warns when limiting goes over 1 dB. `--loudness -14` still forces a level.
+- **`rebuild.mjs` in the template:** one command after any change narrates only what changed, checks, renders, and writes a poster, a contact sheet and the caption file. Adapted from a series of eleven explainers made with this skill.
+- **Guide:** when to burn captions in and when to ship them as a player track (with the `<track>` markup), and how to keep several videos looking like one series.
+
 ## 2026-12-09
 
 - **Moved lines keep their sound.** `narrate.js` matches sound to a line by its text, voice and style rather than its number, so cutting, adding or reordering lines no longer re-voices every line after the change. The result counts these as `moved`. Sound for lines no longer in the script is kept in `audio/spare/`, so a line that comes back costs nothing.

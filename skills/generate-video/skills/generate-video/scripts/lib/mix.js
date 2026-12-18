@@ -7,7 +7,10 @@
 //                 the known line times: down over 0.2 s before a line, back up
 //                 over 0.5 s after it)
 //   effects, clip sound   at the volume given
-//   master        the whole mix brought to -14 LUFS, limited below -1 dB peak
+//   master        the whole mix brought to -14 LUFS with music, -16 for voice
+//                 alone, and limited below -1.5 dB peak; quieter still (down to
+//                 -18) when reaching the target would make the limiter take more
+//                 than 1 dB off the loudest peak, since hard limiting crunches speech
 //
 // Numbers: -14 LUFS is YouTube's reference level; the 12 LU and 8 dB figures
 // and the envelope timings are explainroo's calibration; Torcoli et al. (AES
@@ -21,7 +24,10 @@ export const MUSIC_UNDER_VOICE_LU = 12;
 export const DUCK_DB = -8;
 export const DUCK_ATTACK = 0.2;
 export const DUCK_RELEASE = 0.5;
-export const MASTER_LUFS = -14;
+export const MASTER_LUFS = -14; // with music
+export const VOICE_ONLY_LUFS = -16;
+export const QUIETEST_AUTO_LUFS = -18;
+export const MAX_LIMITING_DB = 1;
 export const LIMIT_DB = -1.5;
 const DEFAULT_VOICE_LUFS = -20;
 
@@ -147,7 +153,23 @@ export function buildMix(tracks, meta, tmp) {
     const m = measure(wav("music"), during).lufs;
     if (v !== null && m !== null) report.voice_over_music_lu = Math.round((v - m) * 10) / 10;
   }
-  return { mixWav: wav("mix"), mixLufs: mix.lufs, report };
+  return { mixWav: wav("mix"), mixLufs: mix.lufs, mixPeak: mix.peak, hasMusic, report };
+}
+
+// The level to master to. asked: "auto", a LUFS number, or null (off).
+// -> { target, limiter_db (how much the limiter will take off the loudest peak), how }
+export function chooseTarget({ asked, mixLufs, mixPeak, hasMusic }) {
+  if (asked === null || mixLufs === null) return { target: null, limiter_db: 0, how: asked === null ? "off" : "too quiet to measure" };
+  const cut = (t) => (mixPeak === null ? 0 : Math.max(0, Math.round((mixPeak + (t - mixLufs) - LIMIT_DB) * 10) / 10));
+  if (asked !== "auto") return { target: asked, limiter_db: cut(asked), how: "asked for" };
+  const base = hasMusic ? MASTER_LUFS : VOICE_ONLY_LUFS;
+  let target = base, how = hasMusic ? "with music" : "voice without music";
+  if (mixPeak !== null && cut(base) > MAX_LIMITING_DB) {
+    // As loud as it can go with no more than MAX_LIMITING_DB of limiting, but no quieter than the floor.
+    target = Math.max(QUIETEST_AUTO_LUFS, Math.floor((mixLufs + LIMIT_DB + MAX_LIMITING_DB - mixPeak) * 10) / 10);
+    how += `, lowered from ${base} so the limiter doesn't crunch the loudest peaks`;
+  }
+  return { target, limiter_db: cut(target), how };
 }
 
 // Second pass, applied while encoding: cut to the part being rendered, bring
@@ -174,6 +196,9 @@ export function mixWarnings(report, target) {
   }
   if (target !== null && report.loudness_lufs !== undefined && Math.abs(report.loudness_lufs - target) > 1.5) {
     w.push(`The finished sound measures ${report.loudness_lufs} LUFS, not the ${target} asked for.`);
+  }
+  if (report.limiter_db > MAX_LIMITING_DB) {
+    w.push(`The limiter takes up to ${report.limiter_db} dB off the loudest sounds; over ${MAX_LIMITING_DB} dB, speech can sound crunchy. Use a quieter --loudness (or auto), or lower the loudest track.`);
   }
   if (report.true_peak_db !== undefined && report.true_peak_db > -0.5) {
     w.push(`The loudest peak is ${report.true_peak_db} dB, close enough to full scale to distort on some players.`);

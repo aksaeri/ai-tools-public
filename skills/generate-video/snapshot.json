@@ -1,7 +1,7 @@
 {
-  "source_ref": "9591efd54bf0d0c99b872aab30e0be6c1dd702d7",
-  "source_date": "2026-12-09",
-  "exported": "2026-12-09",
+  "source_ref": "b18e6900fb7f735a6f9549832e140ed22955204b",
+  "source_date": "2026-12-18",
+  "exported": "2026-12-18",
   "surfaces": {
     "claude-code": {
       "verdict": "works",

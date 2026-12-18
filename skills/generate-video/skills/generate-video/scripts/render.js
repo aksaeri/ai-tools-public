@@ -18,7 +18,8 @@
 // data-role="music" a music bed: music is levelled under the voice and lowered
 // while it speaks (see lib/mix.js). data-volume scales a track, data-fade-out="2"
 // fades it out over the video's last 2 seconds, data-loop repeats a short one.
-// The finished sound is brought to -14 LUFS; --loudness -16 changes that, --loudness off skips it.
+// The finished sound is brought to -14 LUFS with music, -16 for voice alone, a little
+// quieter if needed so the limiter never crunches speech; --loudness -16 sets a level, --loudness off skips it.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -29,17 +30,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Browser } from "./lib/chrome.js";
 import { VIRTUAL_TIME } from "./lib/virtual-time.js";
 import { INSPECT, analyse } from "./lib/check.js";
-import { MASTER_LUFS, buildMix, masterFilter, measure, mixWarnings } from "./lib/mix.js";
+import { buildMix, chooseTarget, masterFilter, measure, mixWarnings } from "./lib/mix.js";
 
 const USAGE =
   "Usage: node render.js comp.html (--out video.mp4 | --sheet every=1|t1,t2 | --strip a:b | --frame t | --check) " +
-  "[--out file] [--from s] [--to s] [--workers n] [--crf 18] [--loudness -14|off] [--cols 6] [--w 480] [--json]";
+  "[--out file] [--from s] [--to s] [--workers n] [--crf 18] [--loudness auto|-16|off] [--cols 6] [--w 480] [--json]";
 
 export function parseArgs(argv) {
   const a = {
     comp: null, out: null, mode: "render", sheet: null, strip: null, frame: null,
     from: null, to: null, workers: null, crf: 18, cols: 6, w: 480, json: false,
-    width: null, height: null, fps: null, duration: null, keepFrames: false, loudness: MASTER_LUFS,
+    width: null, height: null, fps: null, duration: null, keepFrames: false, loudness: "auto",
   };
   const args = argv.slice(2);
   const num = (flag, v) => {
@@ -62,8 +63,8 @@ export function parseArgs(argv) {
     else if (k === "--keep-frames") a.keepFrames = true;
     else if (k === "--loudness") {
       const v = next();
-      a.loudness = v === "off" ? null : num(k, v);
-      if (a.loudness !== null && (a.loudness > -5 || a.loudness < -40)) throw new Error("--loudness needs a level between -40 and -5 (LUFS), or off.");
+      a.loudness = v === "off" ? null : v === "auto" ? "auto" : num(k, v);
+      if (typeof a.loudness === "number" && (a.loudness > -5 || a.loudness < -40)) throw new Error("--loudness needs a level between -40 and -5 (LUFS), auto, or off.");
     }
     else if (["--from", "--to", "--workers", "--crf", "--cols", "--w", "--width", "--height", "--fps", "--duration"].includes(k)) {
       a[k.slice(2)] = num(k, next());
@@ -265,25 +266,26 @@ async function renderVideo(args, meta) {
     const errors = [...new Set(results.flatMap((r) => r.errors))];
     const seconds = frames.length / meta.fps;
     fs.mkdirSync(path.dirname(path.resolve(args.out)), { recursive: true });
-    let mix = null;
+    let mix = null, level = null;
     if (tracks.length) {
       progress(`Mixing ${tracks.length} sound track${tracks.length > 1 ? "s" : ""}`);
       mix = buildMix(tracks, meta, tmp);
+      level = chooseTarget({ asked: args.loudness, mixLufs: mix.mixLufs, mixPeak: mix.mixPeak, hasMusic: mix.hasMusic });
     }
     progress("Encoding");
     const ff = spawnSync("ffmpeg", ffmpegArgs({
       framesPattern: path.join(tmp, "%06d.jpg"), meta, out: args.out, crf: args.crf, seconds,
       mixWav: mix?.mixWav,
-      audioFilter: mix && masterFilter({ mixLufs: mix.mixLufs, target: args.loudness, from: first / meta.fps, seconds }),
+      audioFilter: mix && masterFilter({ mixLufs: mix.mixLufs, target: level.target, from: first / meta.fps, seconds }),
     }), { encoding: "utf-8", maxBuffer: 16 * 1024 * 1024 });
     if (ff.status !== 0) throw new Error(`ffmpeg failed: ${(ff.stderr || "").slice(-600)}`);
     let sound = null;
     if (mix) {
       // Measure the finished file: it is the only way to know how it will sound.
       const done = measure(args.out);
-      sound = { ...mix.report, loudness_lufs: done.lufs, true_peak_db: done.peak };
+      sound = { ...mix.report, loudness_lufs: done.lufs, loudness_target: level.target, loudness_how: level.how, true_peak_db: done.peak, limiter_db: level.limiter_db };
       delete sound.mix_lufs_before_master;
-      const warnings = mixWarnings(sound, first === 0 && last === meta.frames ? args.loudness : null);
+      const warnings = mixWarnings(sound, first === 0 && last === meta.frames ? level.target : null);
       if (warnings.length) sound.warnings = warnings;
     }
     return {

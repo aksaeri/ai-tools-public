@@ -81,8 +81,10 @@ Start from `assets/template/`. `stage.js` handles timing from attributes; `stage
 - Numbers that count up, bars that grow, lines that draw: animate the thing itself, because that is where a composed video beats slides.
 - A film clip: `<video src="clips/fox.mp4" muted data-start="n03">` plays in step from that time. Without `muted`, its own sound is mixed in; give it `data-volume="0.15"` so it stays under the voice.
 - Sound has its own section below.
-- Captions: the template's `<div id="captions">` shows each line as it is spoken, in reading form. Keep it for videos likely to be watched muted; remove it when the scenes already show the words, or when the video will be played with `audio/captions.vtt` as a caption track (the player then shows them, and the viewer can turn them off).
+- Captions: choose burned in or a player track. The template's `<div id="captions">` burns each line into the picture as it is spoken, in reading form: right for a social feed, where videos autoplay muted and a caption file may not travel with the video. For a video on a web page, prefer a track: delete the `<div id="captions">`, and serve `audio/captions.vtt` beside the mp4 (`rebuild.mjs` copies it to `out/`) with `<video controls src="video.mp4"><track kind="captions" src="video.vtt" srclang="en" label="English" default></video>`. Viewers can then turn them off, the picture stays clean, and search engines and screen readers get the words. Delete the div too when the scenes already show the words.
 - A line in `window.NARRATION` with no `file` is timing only: `stage.js` times things to it but plays no sound for it. Use that for a timeline that came from somewhere else, such as a recorded take.
+
+**A series.** When several videos belong together (one per product page, a course), make them look like one series. Finish the first video, then move what they share into one stylesheet and one script beside it (`series.css` for the palette, type and recurring frames such as a terminal window or a card; `series.js` for shared helpers such as a typing effect), and have every later video link those files rather than copy and drift. If other agents make the later videos, point each one at the first finished video's folder and its storyboard as the reference, and give them all the same written brief: audience, length, voice, and what to avoid. Use the same voice and style for every video (pass `--voice` by name, since the default picks a different voice for each new folder).
 
 ## 5. Sound
 
@@ -103,8 +105,9 @@ You can't hear any of it. So the tools set levels by measurement, and your part 
 - For a real-world sound the set lacks (a door, rain, a page turning), `sfx.js find "page turn" --out sfx/page.mp3` fetches a short public-domain recording and notes where it came from.
 - The made sounds are synthesised. The set itself has been listened to and approved by a person. What nobody has heard is your use of them in this video, so say so when you hand it over.
 
-**The mix.** `render.js` does it: voice lines as narrated, music as above, effects and clip sound at the volume given, then the whole brought to -14 LUFS (the level YouTube plays at; `--loudness -16` for a podcast-style target) with peaks held under -1 dB. It reports under `sound`:
-- `loudness_lufs`: should be within about 1 of the target.
+**The mix.** `render.js` does it: voice lines as narrated, music as above, effects and clip sound at the volume given, then the whole brought to a standard loudness with peaks held under -1 dB. With music that is -14 LUFS (the level YouTube plays at); a voice alone gets -16, because speech has sharp peaks and pushing it to -14 makes the limiter crunch the loud syllables. If even that would take more than 1 dB off the loudest peak, it settles a little quieter (never below -18). `--loudness -14` sets a level yourself; `--loudness off` skips it. It reports under `sound`:
+- `loudness_lufs`: should be within about 1 of `loudness_target` (`loudness_how` says why that target).
+- `limiter_db`: how much the limiter takes off the loudest sound. Over 1 dB, speech can sound crunchy, and there is a warning.
 - `true_peak_db`: should be -1 or lower.
 - `voice_over_music_lu`: how far the music sits under the voice while it speaks. 15 to 20 is right; under 10 the voice is hard to follow.
 - `warnings`: fix each one.
