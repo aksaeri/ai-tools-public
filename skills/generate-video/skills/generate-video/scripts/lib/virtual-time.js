@@ -93,16 +93,23 @@ export const VIRTUAL_TIME = `(() => {
     }
   }
 
+  const seen = new WeakSet();
   async function syncVideos() {
     for (const v of document.querySelectorAll("video")) {
       const start = parseFloat(v.dataset.start || "0");
       const rate = parseFloat(v.dataset.rate || "1");
-      let t = (now / 1000 - start) * rate;
+      // data-end: the clip stops there and holds that frame (a freeze).
+      const end = v.dataset.end !== undefined ? parseFloat(v.dataset.end) : Infinity;
+      let t = (Math.min(now / 1000, end) - start) * rate;
       const dur = Number.isFinite(v.duration) ? v.duration : 0;
       if (v.loop && dur) t = ((t % dur) + dur) % dur;
       t = Math.max(0, dur ? Math.min(t, dur - 0.001) : t);
       v.pause();
-      if (Math.abs(v.currentTime - t) > 0.0005 || v.readyState < 2) {
+      // Always seek the first time a video is painted, even to where it already
+      // sits: otherwise frame 0 can be drawn before the first picture is on screen.
+      const first = !seen.has(v);
+      seen.add(v);
+      if (first || Math.abs(v.currentTime - t) > 0.0005 || v.readyState < 2) {
         await new Promise((res) => {
           let done = false;
           const fin = () => { if (!done) { done = true; v.removeEventListener("seeked", fin); res(); } };
@@ -110,6 +117,10 @@ export const VIRTUAL_TIME = `(() => {
           v.currentTime = t;
           R.setTimeout(fin, 3000);
         });
+        // Wait until the new picture has actually reached the screen, not just been decoded.
+        if (v.requestVideoFrameCallback) {
+          await new Promise((res) => { v.requestVideoFrameCallback(() => res()); R.setTimeout(res, 500); });
+        }
       }
     }
   }

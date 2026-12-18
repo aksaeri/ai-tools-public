@@ -10,6 +10,7 @@ allowed-tools:
 - Bash(node ${CLAUDE_SKILL_DIR}/scripts/captions.js *)
 - Bash(node ${CLAUDE_SKILL_DIR}/scripts/preview.js *)
 - Bash(node ${CLAUDE_SKILL_DIR}/scripts/brand.js *)
+- Bash(node ${CLAUDE_SKILL_DIR}/scripts/short.js *)
 ---
 
 # generate-video
@@ -25,6 +26,7 @@ Ask what carries the video: **footage that has to look real**, or **information 
 | Realistic people, animals, places, action. A short film or a shot from one. "A 5-second video of X doing Y I can share." | **Film**: a video model makes it | Only a model can make footage. Costs about 7 cents a second. Clips are 3 to 15 seconds. |
 | An explanation, a concept tour, a product mockup or demo, a data story, a title sequence, kinetic text, a narrative told over still images or edited photos | **Compose**: you build it as an animated HTML page and render it | You control every word, number, layout and timing exactly, at any length, and can revise one detail without redoing the rest. Costs a few cents of narration. |
 | Both: an explainer that needs a few real-looking shots, or a story over generated pictures | **Compose, with filmed clips and generated images placed inside it** | The composition is the edit; `film.js` and the generate-image skill supply the footage and stills. |
+| A short for a phone feed: one filmed comic scene, then a title card (an invitation, an announcement, a set of campaign spots) | **Short**: film the scene, then `short.js` adds the end card | The joke is filmed; the card (title, tagline, sting, a loop back to the start) is made exactly, and can be reworded for free. |
 
 Signs you picked wrong: a video model asked for text, charts, a real product's interface or exact timing gets them wrong. A composition asked for a believable person or animal looks like a cartoon.
 
@@ -56,6 +58,19 @@ node ${CLAUDE_SKILL_DIR}/scripts/film.js "what happens in the clip" [--seconds 5
 Prompting, in short: describe one continuous shot (subject, action, setting, camera, light), say "single continuous shot, no scene cuts" unless you want cuts, and describe the sound you want ("Sound: wind, footsteps. No dialogue, no music."). **Read `references/filming.md` before a clip that matters.**
 
 Limits to tell the user about when they apply: the default model refuses pictures of some recognisable people and will not edit pictures of children in the UK and EU; every clip carries an invisible watermark; Google keeps the request for 55 days.
+
+## Short: a filmed scene with a title card
+
+For a vertical clip of 12 to 15 seconds: a video model films one scene, then `short.js` freezes it on its best moment, slams a title and a tagline ribbon over it with a sting, and flashes back to the opening frame so it loops.
+
+```bash
+node ${CLAUDE_SKILL_DIR}/scripts/film.js "$(cat prompt.txt)" --seconds 12 --aspect 9:16 --out take.mp4
+node ${CLAUDE_SKILL_DIR}/scripts/render.js take.mp4 --strip 9:12 --out strip.jpg      # choose the freeze
+node ${CLAUDE_SKILL_DIR}/scripts/short.js take.mp4 --freeze 11.5 --title "BIG NEWS" --tagline "SATURDAY, 8 PM." --out-dir spot
+node ${CLAUDE_SKILL_DIR}/scripts/render.js spot/short.html --out spot/short.mp4
+```
+
+**Read `references/shorts.md` before the first one.** It covers writing the scene (timed beats, dialogue, props), choosing the freeze, the end card's options, and the checks. A 12-second take costs $0.83 on the default model at 720p; the end card costs nothing.
 
 ## Compose: a video you build
 

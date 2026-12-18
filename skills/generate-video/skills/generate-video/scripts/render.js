@@ -15,6 +15,8 @@
 //   <html data-width="1920" data-height="1080" data-fps="30" data-duration="24.5">
 // Sound comes from <audio src="..." data-start="3.2"> elements and from <video>
 // elements that are not muted. data-role="voice" marks narration and
+// data-end="11.5" stops a sound there (with a 0.1 s fade); on a <video> it also
+// holds that frame, which makes a freeze.
 // data-role="music" a music bed: music is levelled under the voice and lowered
 // while it speaks (see lib/mix.js). data-volume scales a track, data-fade-out="2"
 // fades it out over the video's last 2 seconds, data-loop repeats a short one.
@@ -167,6 +169,13 @@ async function capture(compPath, meta, frames, fileFor, { format = "jpeg", onFra
   const { browser, page } = await openComp(compPath, meta);
   try {
     let done = -1;
+    // One throwaway screenshot first: a browser's very first capture can miss a
+    // video's picture, which made frame 0 of some renders black.
+    if (frames.length) {
+      await page.eval(`window.__vt.runTo(${frames[0]}, ${meta.fps}, 0)`);
+      done = frames[0];
+      await page.send("Page.captureScreenshot", { format: "jpeg", quality: 10 });
+    }
     for (const f of frames) {
       await page.eval(`window.__vt.runTo(${f}, ${meta.fps}, ${done + 1})`);
       done = f;
@@ -193,12 +202,14 @@ async function audioTracks(compPath, meta) {
         const src = a.currentSrc || a.src;
         if (src) out.push({ src, start: parseFloat(a.dataset.start || "0"), volume: parseFloat(a.dataset.volume || "1"), kind: "audio",
           role: a.dataset.role || "effect", duck: a.dataset.duck !== "off",
-          fadeOut: parseFloat(a.dataset.fadeOut || "0"), loop: a.loop || a.hasAttribute("data-loop") });
+          fadeOut: parseFloat(a.dataset.fadeOut || "0"), loop: a.loop || a.hasAttribute("data-loop"),
+          end: a.dataset.end !== undefined ? parseFloat(a.dataset.end) : null });
       }
       for (const v of document.querySelectorAll("video")) {
         const src = v.currentSrc || v.src;
         if (src && !v.muted && !v.hasAttribute("muted")) {
-          out.push({ src, start: parseFloat(v.dataset.start || "0"), volume: parseFloat(v.dataset.volume || "1"), kind: "video", role: "clip" });
+          out.push({ src, start: parseFloat(v.dataset.start || "0"), volume: parseFloat(v.dataset.volume || "1"), kind: "video", role: "clip",
+            end: v.dataset.end !== undefined ? parseFloat(v.dataset.end) : null });
         }
       }
       return out;
@@ -212,7 +223,8 @@ async function audioTracks(compPath, meta) {
         const probe = spawnSync("ffprobe", ["-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", file], { encoding: "utf-8" });
         if (!probe.stdout.trim()) continue; // a silent clip
       }
-      tracks.push({ file, start: Math.max(0, t.start), volume: t.volume, role: t.role, duck: t.duck !== false, fadeOut: t.fadeOut || 0, loop: !!t.loop });
+      tracks.push({ file, start: Math.max(0, t.start), volume: t.volume, role: t.role, duck: t.duck !== false, fadeOut: t.fadeOut || 0, loop: !!t.loop,
+        ...(t.end > t.start ? { end: t.end } : {}) });
     }
     return tracks;
   } finally {
@@ -305,13 +317,17 @@ const VIDEO_FILE = /\.(mp4|m4v|mov|webm|mkv)$/i;
 
 // Size, frame rate and length of a finished video file.
 function videoMeta(file) {
-  const r = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate:format=duration", "-of", "json", file], { encoding: "utf-8" });
+  const r = spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate,nb_frames,duration:format=duration", "-of", "json", file], { encoding: "utf-8" });
   if (r.error || r.status !== 0) throw new Error(`Could not read ${file} with ffprobe: ${(r.stderr || r.error?.message || "").slice(0, 200)}`);
   const d = JSON.parse(r.stdout);
   const st = d.streams?.[0];
   if (!st) throw new Error(`${file} has no video in it.`);
   const [n, den] = String(st.r_frame_rate).split("/").map(Number);
-  return withFrames({ width: st.width, height: st.height, fps: den ? n / den : n, duration: Number(d.format.duration) });
+  const fps = den ? n / den : n;
+  // The picture's own length: the file's can be longer when its sound runs on past the last frame.
+  const frames = Number(st.nb_frames);
+  const duration = frames > 0 ? frames / fps : Number(st.duration) || Number(d.format.duration);
+  return withFrames({ width: st.width, height: st.height, fps, duration });
 }
 
 // The same job as capture(), for a finished video: pull the frames out with ffmpeg.

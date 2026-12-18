@@ -1,5 +1,13 @@
 # generate-video changelog
 
+## 2026-12-19
+
+- **Shorts** (`scripts/short.js`, `references/shorts.md`): a vertical clip from a video model, frozen on its best moment, with a title card that slams in (two lines and a tagline ribbon, each landing with an overshoot), glints, a sting, and a white flash back to the opening frame so the short loops. The look follows a campaign of comic invitation spots made with this skill; colours, font and positions are settings in the generated page. The guide covers writing the scene, choosing the freeze and checking the result.
+- **`data-end`** on `<audio>` and `<video>`: the sound stops there (with a 0.1 s fade), and a video holds that frame. The preview honours it too.
+- **Fixed: a black first frame.** A render whose first frame shows a video clip could come out with that frame black, because the browser's first screenshot sometimes missed the clip's picture. The renderer now waits until each clip frame is on screen and warms up before the first capture.
+- **Fixed:** `--sheet` and `--strip` on a finished video no longer end on a blank tile when its sound runs past its last picture.
+- **`sfx.js make sting`**: the end-card sting (three rising notes, a chord and a sparkle, then a breath under the flash).
+
 ## 2026-12-18, later
 
 - **The first frame is no longer blank.** Chat apps and embeds use it as the thumbnail, and the template's title used to arrive with the narration, half a second in. It is now there from frame 0. Anything a composition times at 0 appears on the first frame with no fade (before, that was a race the fade sometimes won). `--check` reports a first frame with no text or picture.

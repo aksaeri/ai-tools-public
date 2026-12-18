@@ -75,8 +75,9 @@ const BRIDGE = `(() => {
   let frame = -1; // the last frame stepped to
   const sync = (v, t) => {
     const start = parseFloat(v.dataset.start || "0"), rate = parseFloat(v.dataset.rate || "1");
+    const end = v.dataset.end !== undefined ? parseFloat(v.dataset.end) : Infinity;
     const dur = Number.isFinite(v.duration) ? v.duration : 0;
-    let local = (t - start) * rate;
+    let local = (Math.min(t, end) - start) * rate;
     if (v.loop && dur) local = ((local % dur) + dur) % dur;
     return Math.max(0, dur ? Math.min(local, dur - 0.001) : local);
   };
@@ -99,7 +100,8 @@ const BRIDGE = `(() => {
       const t = (frame) / fps;
       for (const v of document.querySelectorAll("video")) {
         v.muted = true;
-        const want = sync(v, t), started = t >= parseFloat(v.dataset.start || "0");
+        const want = sync(v, t);
+        const started = t >= parseFloat(v.dataset.start || "0") && !(t >= parseFloat(v.dataset.end ?? "Infinity"));
         if (Math.abs(v.currentTime - want) > 0.25) v.currentTime = want;
         if (playing && started && v.paused) v.play().catch(() => {});
         if ((!playing || !started) && !v.paused) v.pause();
@@ -110,11 +112,11 @@ const BRIDGE = `(() => {
       const out = [];
       for (const a of document.querySelectorAll("audio")) {
         const src = a.currentSrc || a.src;
-        if (src) out.push({ src, start: parseFloat(a.dataset.start || "0"), volume: parseFloat(a.dataset.volume || "1"), role: a.dataset.role || "effect", loop: a.loop || a.hasAttribute("data-loop") });
+        if (src) out.push({ src, start: parseFloat(a.dataset.start || "0"), end: parseFloat(a.dataset.end ?? "Infinity"), volume: parseFloat(a.dataset.volume || "1"), role: a.dataset.role || "effect", loop: a.loop || a.hasAttribute("data-loop") });
       }
       for (const v of document.querySelectorAll("video")) {
         const src = v.currentSrc || v.src;
-        if (src && !v.hasAttribute("muted")) out.push({ src, start: parseFloat(v.dataset.start || "0"), volume: parseFloat(v.dataset.volume || "1"), role: "clip", rate: parseFloat(v.dataset.rate || "1"), loop: v.loop });
+        if (src && !v.hasAttribute("muted")) out.push({ src, start: parseFloat(v.dataset.start || "0"), end: parseFloat(v.dataset.end ?? "Infinity"), volume: parseFloat(v.dataset.volume || "1"), role: "clip", rate: parseFloat(v.dataset.rate || "1"), loop: v.loop });
       }
       return out;
     },
@@ -381,7 +383,7 @@ function syncSound(force) {
     const d = s.el.duration;
     let at = (t - s.start) * (s.rate || 1);
     if (s.loop && d) at = ((at % d) + d) % d;
-    const on = playing && !$("mute").checked && at >= 0 && (!d || at < d);
+    const on = playing && !$("mute").checked && at >= 0 && (!d || at < d) && !(t >= s.end);
     s.el.volume = Math.max(0, Math.min(1, (s.volume || 1) * (s.role === "music" ? 0.3 : 1)));
     if (!on) { if (!s.el.paused) s.el.pause(); continue; }
     if (s.el.paused || force || Math.abs(s.el.currentTime - at) > 0.2) s.el.currentTime = at;

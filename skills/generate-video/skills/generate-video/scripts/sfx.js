@@ -94,7 +94,33 @@ export const SOUNDS = {
       af: "volume=-14dB",
     })],
   },
+  sting: {
+    use: "the end card of a short (short.js places it): three rising notes as the title words land, then a chord and a high sparkle, and a soft sweep under the white flash. 2.9 s, starting at the freeze.",
+    variants: [() => ({ src: `aevalsrc='${stingExpr()}':d=2.875:s=48000:c=stereo`, af: "volume=0dB" })],
+  },
 };
+
+// The end-card sting, timed to the title at 24 frames a second: C5 as the first
+// word lands (frame 0), E5 with the second (frame 4), a G5-C6-C4 chord with the
+// ribbon (frame 9) and a G6 sparkle (frame 17), each with two quieter echoes, then
+// a breath of noise under the flash (2.55 s).
+export function stingExpr() {
+  const notes = [[0, 523.25], [4, 659.25], [9, 783.99], [9, 1046.5], [9, 261.63], [17, 1568]];
+  const terms = [];
+  for (const [frame, f] of notes) {
+    const amp = frame < 9 ? 0.074 : 0.044;
+    for (const delay of [0, 0.23, 0.46]) {
+      const s = (frame / 24 + delay).toFixed(4);
+      const g = (amp * 0.25 ** (delay / 0.23)).toFixed(5);
+      const x = `(t-${s})`;
+      const tone = [[1, 1], [2, 0.34], [3, 0.15], [4.01, 0.17]]
+        .map(([h, k]) => `${k}*sin(2*PI*${(f * h).toFixed(2)}*${x})*exp(-${x}*${(2.6 * h).toFixed(3)})`).join("+");
+      terms.push(`between(t,${s},${s}+1.65)*${g}*min(${x}*180,1)*(${tone})`);
+    }
+  }
+  terms.push("0.045*exp(-abs(t-2.545)*13)*(random(0)*2-1)");
+  return terms.join("+");
+}
 
 export function parseArgs(argv) {
   const a = { cmd: argv[2], what: null, out: null, outDir: null, variant: 1, maxSeconds: 6, dryRun: false };

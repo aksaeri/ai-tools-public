@@ -95,6 +95,8 @@ export function mixGraph(tracks, { duration, spans, musicGainDb }) {
       chain.push("asetnsamples=n=480", `volume=eval=frame:volume='${duckExpr(spans)}'`);
     }
     if (t.fadeOut > 0) chain.push(`afade=t=out:st=${Math.max(0, duration - t.fadeOut)}:d=${t.fadeOut}`);
+    // data-end: stop the track there (a freeze frame), with a short fade so it doesn't click.
+    if (t.end > t.start) chain.push(`afade=t=out:st=${Math.max(t.start, t.end - 0.1).toFixed(3)}:d=0.1`, `atrim=0:${t.end.toFixed(3)}`);
     chain.push("apad", `atrim=0:${duration}`);
     lines.push(`[${i}:a]${chain.join(",")}[t${i}]`);
     groups[role].push(`[t${i}]`);
@@ -163,7 +165,7 @@ export function chooseTarget({ asked, mixLufs, mixPeak, hasMusic }) {
   const cut = (t) => (mixPeak === null ? 0 : Math.max(0, Math.round((mixPeak + (t - mixLufs) - LIMIT_DB) * 10) / 10));
   if (asked !== "auto") return { target: asked, limiter_db: cut(asked), how: "asked for" };
   const base = hasMusic ? MASTER_LUFS : VOICE_ONLY_LUFS;
-  let target = base, how = hasMusic ? "with music" : "voice without music";
+  let target = base, how = hasMusic ? "with music" : "no music";
   if (mixPeak !== null && cut(base) > MAX_LIMITING_DB) {
     // As loud as it can go with no more than MAX_LIMITING_DB of limiting, but no quieter than the floor.
     target = Math.max(QUIETEST_AUTO_LUFS, Math.floor((mixLufs + LIMIT_DB + MAX_LIMITING_DB - mixPeak) * 10) / 10);
