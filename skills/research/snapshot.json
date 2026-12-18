@@ -1,0 +1,31 @@
+{
+  "source_ref": "20fee46d8c1ced1b11172b8db716336af180a869",
+  "source_date": "2026-12-18",
+  "exported": "2026-12-18",
+  "surfaces": {
+    "claude-code": {
+      "verdict": "works",
+      "reasons": [],
+      "needs": [
+        "Python",
+        "yt-dlp"
+      ]
+    },
+    "cowork": {
+      "verdict": "caveat",
+      "reasons": [
+        "needs yt-dlp installed inside Cowork's virtual machine",
+        "calls outside services, so network access must be allowed for your workspace"
+      ]
+    },
+    "claude-ai": {
+      "verdict": "no",
+      "reasons": [
+        "needs yt-dlp, which Claude chat can't run",
+        "has scripts, so code execution must be on",
+        "calls outside services; Claude chat's sandbox may block them",
+        "needs your own API key or settings"
+      ]
+    }
+  }
+}
