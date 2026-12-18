@@ -22,13 +22,13 @@ Claude reads the tool itself, asks you how you actually use it, lists the use ca
 1. **The owner's words, not Claude's.** "How I use it" comes from the person who uses the tool, and they see it before it's public.
 2. **Draw the screens; never record them.** Mocked-up screens with invented data are what keep private details out of the videos.
 3. **Claude writes the narration; a helper builds each video.** The narration carries the facts, so it isn't delegated. Each video goes to its own helper session, with the same shared rules, about four at a time.
-4. **One video first.** Get a reaction to the first one, then make the rest in the same look.
+4. **Scripts before videos, one video first.** The owner fact-checks each script, and the person comments on all of them on one page, which is far cheaper than changing a video. Then get a reaction to one finished video, make the rest in the same look, and show the finished set together.
 5. **Check other people's products against their docs**, and write "I found nothing about X" rather than "it can't do X".
 
 ## What you need
 
 - Python 3 for the folder script.
-- A way to render narrated HTML animations to video. The original uses the generate-video skill: Node 22+, ffmpeg, Google Chrome and a Gemini API key, at about 9 cents a video.
+- A way to render narrated HTML animations to video. The original uses the generate-video skill: Node 22+, ffmpeg, Google Chrome and a Gemini API key, at 1 to 2 cents a video for narration without music.
 - Tested on Linux only.
 
 ## Reference code
