@@ -19,7 +19,7 @@ tools:
     source: ~/code/my-skills              # a git repo (HEAD is exported) or a plain folder
     path: skills/my-skill                 # the skill folder inside source (default ".")
     skill: my-skill                       # skill name, if different from the tool name
-    exclude: [DEMO.md, "docs/*"]          # left out of the public copy
+    exclude: [DEMO.md, "docs/*", /local.md]   # left out of the public copy; a leading / matches at the skill root only
     rewrite:                              # literal text swaps, public copy only
       - ["ssh myserver", "ssh your-server"]
     allow:                                # false positives for this tool only

@@ -375,6 +375,11 @@ def assess(skill: str, files: dict) -> dict:
 def _skipped(rel: str, extra: list) -> bool:
     for pat in ALWAYS_SKIP + list(extra):
         p = pat.rstrip("/")
+        if p.startswith("/"):  # anchored: matches from the skill's root only
+            p = p[1:]
+            if fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(rel, p + "/*"):
+                return True
+            continue
         if fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(rel, p + "/*") or fnmatch.fnmatch("/" + rel, "*/" + p):
             return True
         parts = rel.split("/")
