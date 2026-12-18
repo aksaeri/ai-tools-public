@@ -1,6 +1,6 @@
 # research-content: a brief for rebuilding it
 
-This describes a Claude Code skill that finds what an ordinary web search buries, and lets you steer where it looks next. It describes behaviour and decisions, so you can rebuild it for your own setup. The original is a SKILL.md, three short task guides, and five small Python helpers for sources that web search handles badly.
+This describes a Claude Code skill that finds what an ordinary web search buries, and lets you steer where it looks next. It describes behaviour and decisions, so you can rebuild it for your own setup. The original is a SKILL.md, three short task guides, and small Python helpers for sources that web search handles badly, with one command in front of them all.
 
 ## What it does
 
@@ -32,7 +32,8 @@ map  →  scouts (in parallel, independent)  →  gather  →  you steer  →  m
 | YouTube | `yt-dlp` search, then the captions, so a scout can find the timestamp. Videos without captions can be transcribed. |
 | Papers | OpenAlex, which also gives the papers that cite a given one. |
 | Reddit and Twitter | TikHub, a paid API. Twitter searches cover a circle of accounts you pick in `x_accounts.json`, not all of Twitter. |
-| Search results in other countries | SerpAPI, optional, for Google results in another country and language. |
+| Google web, news, Scholar and places | Serper, optional and cheap per search, including results from another country and language. SerpAPI does the same. |
+| LinkedIn | Find a person's or company's page through Google, then read it through TikHub: jobs, education, recent posts, comments. There is no people search. If a read comes back thin, open the page in a browser where you're logged in. |
 | Blogs you trust | `blogs.json`, a short list of blogs to search by site. |
 
 The task guides cover three common shapes of request: scholarship, buying or choosing something, and local knowledge that lives in another language.
@@ -50,7 +51,7 @@ The task guides cover three common shapes of request: scholarship, buying or cho
 
 - Claude Code (or Cowork) with web search, web fetch and subagents.
 - Python 3, and `yt-dlp` for YouTube.
-- Optional keys: SerpAPI, TikHub (paid) for Reddit and Twitter, and a speech-to-text service for videos without captions.
+- Optional keys: Serper or SerpAPI for Google, TikHub (paid) for Reddit, Twitter and LinkedIn, and a speech-to-text service for videos without captions.
 
 ## Rebuilding it
 
@@ -63,6 +64,6 @@ The task guides cover three common shapes of request: scholarship, buying or cho
 The published skill is the reference implementation: [research-content on GitHub](https://github.com/aksaeri/ai-tools-public/tree/main/skills/research-content/skills/research-content). Start from it and change what your setup needs. Where to look:
 
 - `SKILL.md`: the loop, what each scout must bring back, and the sources web search handles badly.
-- `components/`: one small client per source (`openalex.py` for papers and citations, `serpapi.py`, `youtube_search.py` and `youtube_transcript.py`, `tikhub.py` for Twitter and Reddit).
+- `components/`: one small client per source (`openalex.py` for papers and citations, `serpapi.py`, `youtube_search.py` and `youtube_transcript.py`, `serper.py` for Google, `tikhub.py` for Twitter, Reddit and LinkedIn). `research_cli.py` puts them all behind one command, with a cost cap on every run.
 - `tasks/`: extra instructions for buying decisions, scholarship and local-language research.
 - `x_accounts.json` and `blogs.json`: example lists of accounts and blogs to watch; replace them with your own.

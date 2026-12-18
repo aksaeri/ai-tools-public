@@ -17,7 +17,8 @@ surfaces:
 media: []
 brief: demo/research-content-brief.md
 requires:
-- 'Optional: a TikHub API key (paid), to search Reddit and Twitter'
+- 'Optional: a TikHub API key (paid), to search Reddit and Twitter and read LinkedIn pages'
+- 'Optional: a Serper API key, for Google web, news, Scholar and places, and to find LinkedIn pages'
 - 'Optional: a SerpAPI key, for search results from other countries'
 - 'Optional: a Groq API key, through the transcribe skill, for videos without captions'
 art: demo/art.webp
