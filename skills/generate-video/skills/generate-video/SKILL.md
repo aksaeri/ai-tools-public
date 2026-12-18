@@ -49,7 +49,7 @@ node ${CLAUDE_SKILL_DIR}/scripts/film.js "what happens in the clip" [--seconds 5
 | `--model` | What | Cost for 5 s at 720p | Use for |
 |---|---|---|---|
 | `omni` *(default)* | Gemini Omni 1.2 Flash, sound included | about $0.35 ($0.12 at 360p, $0.52 at 1080p) | Nearly everything. One key, any length from 3 to 15 s. |
-| `wan` | Alibaba Wan 3.0 through OpenRouter | about $0.50 | A second opinion when Omni's people or motion look wrong; 1:1 and 4:3 shapes; clips up to 30 s. |
+| `wan` | Alibaba HappyWan through OpenRouter | about $0.50 ($0.25 at 480p) | A second opinion when Omni's people or motion look wrong, or when Omni refuses a scene; 1:1 and 4:3 shapes; clips up to 45 s. |
 | `seedance` | Seedance 2.5 through OpenRouter | about $1 or more | Best-rated for realistic people and for starting from an image. Use for a final, not a draft. |
 | any `owner/name` id | Any video model OpenRouter lists | varies | `--dry-run` shows the price and checks the length and size are allowed. |
 

@@ -67,10 +67,10 @@ Check: is it the subject and action asked for, does anything deform (hands, face
 | `--model` | Good at | Weak at |
 |---|---|---|
 | `omni` (default) | Following a detailed prompt, sound, any length from 3 to 15 s, starting from pictures, price | New (November 2026); rated top in one public comparison and mid-table for realistic people in another. Only 16:9 and 9:16. |
-| `wan` | Top-rated for text-to-video in the Artificial Analysis comparison; clips up to 30 s; 1:1, 4:3, 3:4 shapes | Costs more; a starting image may need a public web address |
+| `wan` | Alibaba's HappyWan (December 2026), the successor to Wan 3.0, which rated top for text-to-video in the Artificial Analysis comparison. Clips up to 45 s; 1:1, 4:3, 3:4 and 21:9 shapes; follows a several-step action from a starting picture well. Takes scenes Omni refuses (an arrest, for one) | Costs more than Omni at 720p |
 | `seedance` | Top-rated for realistic people and for image-to-video | Two to three times the price; 720p at most |
 
-Other OpenRouter models work by full id, such as `google/veo-3.1-lite` or `kwaivgi/kling-v3.0-std`. `--dry-run` checks the length, size and shape against what the model allows and shows the price where it is per second.
+Other OpenRouter models work by full id, such as `alibaba/wan-3.0` (the older Wan), `bytedance/seedance-2.5-flash` (a cheaper Seedance) or `black-forest-labs/flux-3-1-video`. `--dry-run` checks the length, size and shape against what the model allows and shows the price where it is per second.
 
 ## Limits
 

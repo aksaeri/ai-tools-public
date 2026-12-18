@@ -1,5 +1,9 @@
 # generate-video changelog
 
+## 2026-12-18, later
+
+- **`--model wan` is now Alibaba's HappyWan**, Wan 3.0's successor: the same price (10 cents a second at 720p), clips up to 45 s, and in a test it took a scene the default model refused. Wan 3.0 is still available as `--model alibaba/wan-3.0`.
+
 ## 2026-12-18
 
 - **Voice-only videos no longer crunch.** The master level is now chosen per video (`--loudness auto`, the default): -14 LUFS when there is music, -16 for a voice alone, and quieter (down to -18) when reaching that would make the limiter take more than 1 dB off the loudest peak. A listener heard distortion on loud syllables of a voice-only video mastered to -14, where the limiter was cutting 2 to 4 dB. `render.js` now reports `loudness_target`, `loudness_how` and `limiter_db`, and warns when limiting goes over 1 dB. `--loudness -14` still forces a level.

@@ -6,7 +6,7 @@
 //        [--model omni|wan|seedance|<id>] [--tag label] [--out clip.mp4] [--dry-run]
 //
 // Default model: Gemini Omni 1.2 Flash through the Gemini API (GEMINI_API_KEY).
-// Model ids with a slash (alibaba/wan-3.0, bytedance/seedance-2.5, ...) go
+// Model ids with a slash (alibaba/happywan, bytedance/seedance-2.5, ...) go
 // through OpenRouter (OPENROUTER_API_KEY). Keys are read from ~/.claude/.env.
 // --dry-run checks the request and prints the estimated cost without calling.
 
@@ -23,7 +23,7 @@ const USAGE =
 
 const ALIASES = {
   omni: "gemini-omni-1.2-flash",
-  wan: "alibaba/wan-3.0",
+  wan: "alibaba/happywan", // Wan's successor (Dec 2026), same price; Wan 3.0 is still there as alibaba/wan-3.0
   seedance: "bytedance/seedance-2.5",
 };
 const DEFAULT_MODEL = "omni";
