@@ -10,6 +10,7 @@ One prompt per spot, kept in a file, used word for word for the first take. The 
 
 - **Format and look first.** "12-second vertical 9:16 live-action video with synchronised audio." Then the era and the medium it imitates (a 1987 televised pageant, a 2007 reality show, a 1986 prom film), with three or four concrete texture words (soft diffusion, analogue video bloom, handheld documentary camera, anamorphic 35 mm).
 - **Timed beats.** "0–4 seconds. Medium close-up. ..." then "4–7 seconds. ..." then "7–12 seconds. Smash cut to ...". Three beats fit 12 seconds. Give the camera move in each.
+- **Stage directions.** Say where everyone is and where the camera is in each beat: who stands where, who faces whom, what is in the foreground and what behind, what fills the frame. A scene with several people and no blocking comes out muddled. An ensemble scene of a family facing one man was the weakest take in one set; a two-person close-up and a single reveal were the strongest.
 - **Dialogue in quotes, with who says it and how** ("says in a soft Australian accent, ..."). One or two short lines at most; a line over about 15 words gets cut off or rushed.
 - **The reveal in the last beat**, so the freeze can land on it.
 - **Sound**, beat by beat: the music, a silence where it helps, the effect on the reveal.
@@ -28,7 +29,7 @@ node scripts/film.js "$(cat prompts/07.txt)" --seconds 12 --aspect 9:16 --resolu
 |---|---|---|
 | `omni` (default) | $0.83 at 720p, $0.28 at 360p | Sharp, good speech, follows timed beats closely. Refused an arrest scene twice (no charge). |
 | `wan` (HappyWan) | $0.60 at 480p, $1.20 at 720p | Took the scene Omni refused; bigger, more period hair and props. Speech timing drifts by a second or so. |
-| `meta/muse-video-2` | $0.96 at 720p | Top of the leaderboards. Put both lines exactly on their timed beats, with the most saturated, most exaggerated period look. Its "smash cut" came out as a burnt-out white flash. |
+| `meta/muse-video-2` | $0.96 at 720p | Top of the leaderboards, but a viewer comparing all three preferred Omni or HappyWan: its faces looked strangely over-sharpened. Timed the dialogue exactly. Its "smash cut" came out as a burnt-out white flash. |
 
 Run `--dry-run` first for the price. Make one take; review it before making another, since most fixes are cheaper in the edit.
 
