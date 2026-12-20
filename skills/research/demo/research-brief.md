@@ -15,6 +15,7 @@ When a session needs one source, such as Google results, a Reddit thread or what
 | Google web, news, Scholar and places | Serper | one credit per ten results |
 | Twitter search, an account's posts, a thread | TikHub | US$0.001 to US$0.02 a call |
 | Reddit posts, comments and threads | TikHub | US$0.001 a call |
+| TikTok videos and Instagram reels, with plays and likes | TikHub | US$0.001 to US$0.002 a page |
 | LinkedIn profiles, company pages, posts and comments | found through Google, read through TikHub | US$0.008 to US$0.05 a call |
 | Papers, and what cites them | OpenAlex | free |
 | YouTube search and transcripts | yt-dlp | free |

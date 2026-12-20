@@ -22,7 +22,7 @@ media:
     caption: "How it works, in about a minute. Subtitles are behind the player's CC button."
 brief: demo/research-content-brief.md
 requires:
-- 'Optional: the research skill (also on this site), for Google, Twitter, Reddit, LinkedIn, papers and YouTube. It has its own keys and costs'
+- 'Optional: the research skill (also on this site), for Google, Twitter, Reddit, LinkedIn, TikTok, Instagram, papers and YouTube. It has its own keys and costs'
 links:
 - label: 'The command its scouts use for each source: research'
   href: ../research/

@@ -30,7 +30,7 @@
     {
       "name": "research",
       "source": "./skills/research",
-      "description": "One command that lets Claude search Google, Twitter, Reddit, LinkedIn, papers and YouTube directly, with its own keys and a spending cap on every request."
+      "description": "One command that lets Claude search Google, Twitter, Reddit, LinkedIn, TikTok, Instagram, papers and YouTube directly, with its own keys and a spending cap on every request."
     },
     {
       "name": "writing-for-humans",
