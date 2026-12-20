@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reddit, Twitter and LinkedIn through TikHub, a paid third-party API. Needs a key.
+"""Reddit, Twitter, LinkedIn, TikTok and Instagram through TikHub, a paid third-party API. Needs a key.
 
 Usage:
   tikhub.py reddit-search "QUERY" [--comments] [--subreddit NAME] [--sort relevance|new|top|hot|comments]
@@ -11,6 +11,8 @@ Usage:
   tikhub.py x-thread URL_OR_ID [--pages 1]
   tikhub.py li-profile URL | li-posts URL [--type posts|comments|reactions] | li-comments POST_URL [--page 1]
   tikhub.py li-company URL
+  tikhub.py tt-search "QUERY" [-n 20] [--sort relevance|likes] [--within day|week|month|3months|6months] [--region US]
+  tikhub.py ig-search "QUERY" [-n 24]
   tikhub.py balance
 
 Every command takes --dry-run (print the first requests and the most calls it
@@ -41,6 +43,10 @@ li-posts       a member's 20 latest posts, or posts they commented on or reacted
                to, with full text and counts (US$0.05).
 li-comments    comments on a LinkedIn post, a page at a time (US$0.05).
 li-company     a company page: industry, size, followers, about (US$0.008).
+tt-search      TikTok videos matching QUERY, with plays, likes and comments
+               (US$0.001 a page of about 10).
+ig-search      Instagram reels matching QUERY, with plays, likes, comments and
+               whether it's a paid partnership (US$0.002 a page of about 24).
 balance        paid balance and free credit (free call).
 
 Prints JSON on stdout. Most calls cost US$0.001; Twitter search costs US$0.003
@@ -81,6 +87,8 @@ PRICES = {                    # US$ a call, from TikHub's get_endpoint_info (202
     "/api/v1/linkedin/web_v2/get_company_profile": 0.008,
     "/api/v1/linkedin/web_v2/get_user_posts": 0.05,
     "/api/v1/linkedin/web_v2/get_post_comments": 0.05,
+    "/api/v1/tiktok/app/v3/fetch_video_search_result": 0.001,
+    "/api/v1/instagram/v2/search_reels": 0.002,
 }
 
 
@@ -787,6 +795,63 @@ def li_company(api, links, a):
             "website": d.get("website"), "about": d.get("about")}, 1
 
 
+# --- TikTok and Instagram ---------------------------------------------------
+
+TT_SINCE = {"day": 1, "week": 7, "month": 30, "3months": 90, "6months": 180}
+
+
+def ts_date(t):
+    return datetime.fromtimestamp(int(t), timezone.utc).strftime("%Y-%m-%d") if t else None
+
+
+def tt_video(a):
+    au, st = a.get("author") or {}, a.get("statistics") or {}
+    dur = (a.get("video") or {}).get("duration")
+    return {"url": f"https://www.tiktok.com/@{au.get('unique_id')}/video/{a.get('aweme_id')}", "author": au.get("unique_id"),
+            "author_name": au.get("nickname"), "followers": au.get("follower_count"), "date": ts_date(a.get("create_time")),
+            "language": a.get("desc_language"), "text": a.get("desc"), "seconds": round(dur / 1000) if dur else None,
+            "plays": st.get("play_count"), "likes": st.get("digg_count"), "comments": st.get("comment_count"),
+            "shares": st.get("share_count"), "saves": st.get("collect_count")}
+
+
+def tt_search(api, links, a):
+    out, offset, pages = [], 0, max(1, -(-a.n // 10))
+    for _ in range(pages):
+        d = api.get("/api/v1/tiktok/app/v3/fetch_video_search_result", keyword=a.query, offset=offset, count=10,
+                    sort_type=1 if a.sort == "likes" else 0, publish_time=TT_SINCE.get(a.within, 0), region=a.region)
+        # live responses put the videos in search_item_list[].aweme_info and leave aweme_list empty (2026-12-20)
+        items = [i.get("aweme_info") for i in d.get("search_item_list") or []] + list(d.get("aweme_list") or [])
+        out += [tt_video(v) for v in items if v and v.get("aweme_id")]
+        if not items or not d.get("has_more") or len(out) >= a.n:
+            break
+        offset = d.get("cursor") or offset + 10
+    return out[:a.n], pages
+
+
+def ig_reel(m):
+    u, cap = m.get("user") or {}, m.get("caption") or {}
+    dur = m.get("video_duration")
+    row = {"url": f"https://www.instagram.com/reel/{m.get('code')}/", "author": u.get("username"),
+           "author_name": u.get("full_name"), "verified": u.get("is_verified"), "date": ts_date(m.get("taken_at")),
+           "text": cap.get("text"), "seconds": round(dur) if dur else None, "plays": m.get("play_count"),
+           "likes": m.get("like_count"), "comments": m.get("comment_count")}
+    if m.get("is_paid_partnership"):
+        row["paid_partnership"] = True
+    return row
+
+
+def ig_search(api, links, a):
+    out, token, pages = [], None, max(1, -(-a.n // 24))
+    for _ in range(pages):
+        d = api.get("/api/v1/instagram/v2/search_reels", keyword=a.query, pagination_token=token)
+        items = (d.get("data") or {}).get("items") or []
+        out += [ig_reel(i.get("media", i)) for i in items if i.get("code") or (i.get("media") or {}).get("code")]
+        token = d.get("pagination_token")
+        if not items or not token or len(out) >= a.n:
+            break
+    return out[:a.n], pages
+
+
 def save_raw(api, cmd):
     """Write this run's raw responses to a file and return its path."""
     RAW_DIR.mkdir(parents=True, exist_ok=True)
@@ -882,6 +947,19 @@ def main(argv=None) -> int:
     s = sub.add_parser("li-company", parents=[common])
     s.add_argument("url", help="company page URL")
     s.set_defaults(fn=li_company)
+
+    s = sub.add_parser("tt-search", parents=[common])
+    s.add_argument("query")
+    s.add_argument("-n", type=int, default=20)
+    s.add_argument("--sort", choices=["relevance", "likes"], default="relevance")
+    s.add_argument("--within", choices=list(TT_SINCE), help="only videos from the last day, week, month, 3 or 6 months")
+    s.add_argument("--region", default="US", help="country code, eg AU, ID")
+    s.set_defaults(fn=tt_search)
+
+    s = sub.add_parser("ig-search", parents=[common])
+    s.add_argument("query")
+    s.add_argument("-n", type=int, default=24)
+    s.set_defaults(fn=ig_search)
 
     s = sub.add_parser("balance", parents=[common])
     s.set_defaults(fn=balance)

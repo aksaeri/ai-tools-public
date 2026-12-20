@@ -1,6 +1,6 @@
 ---
 name: research
-description: Search Google, Twitter, Reddit, LinkedIn, OpenAlex papers and YouTube from one command, with keys loaded for you and a cap of 100 calls or US$0.50 per request.
+description: Search Google, Twitter, Reddit, LinkedIn, TikTok, Instagram, OpenAlex papers and YouTube from one command, with keys loaded for you and a cap of 100 calls or US$0.50 per request.
 ---
 
 # research
@@ -25,6 +25,8 @@ stdout; cost goes to stderr.
 | `research linkedin-profile URL` | jobs with dates, education, recent posts | US$0.008 |
 | `research linkedin-posts URL [--type comments]` · `research linkedin-comments POST_URL [--page 2]` | 20 latest posts in full; ten comments a page (page until empty) | US$0.05 |
 | `research linkedin-company URL` | industry, size, followers, about | US$0.008 |
+| `research tiktok "query" [--sort likes] [--within week] [--region AU]` | TikTok videos with plays, likes, comments, saves | US$0.001 per ~10 |
+| `research instagram "query"` | Instagram reels with plays, likes, comments; `paid_partnership` when labelled (also read captions for discount codes) | US$0.002 per ~24 |
 | `research papers "plain question" [--from-year 2020] [--keyword]` · `research cites W123` · `research refs W123` | OpenAlex works; what cites one; what it cites | free |
 | `research youtube "query"` · `research transcript URL [--lang id]` | videos; a transcript in the video's language | free |
 | `research groups` · `research balance` | the Twitter account groups; TikHub and Serper credit | free |
@@ -34,7 +36,7 @@ sent and spends nothing. Prices are TikHub's and Serper's as of December 2026.
 
 ## Setup
 
-- `TIKHUB_API_KEY` (tikhub.io, paid) for Twitter, Reddit and LinkedIn reads.
+- `TIKHUB_API_KEY` (tikhub.io, paid) for Twitter, Reddit, LinkedIn, TikTok and Instagram reads.
 - `SERPER_API_KEY` (serper.dev) for Google and `linkedin-find`.
 - Optional: `OPENALEX_API_KEY` for more paper searches a day; `GROQ_API_KEY` and the
   transcribe skill to transcribe videos that have no captions; `yt-dlp` for YouTube.

@@ -1,6 +1,6 @@
 {
   "name": "research",
-  "description": "Search Google, Twitter, Reddit, LinkedIn, OpenAlex papers and YouTube from one command, with keys loaded for you and a cap of 100 calls or US$0.50 per request.",
+  "description": "One command that lets Claude search Google, Twitter, Reddit, LinkedIn, papers and YouTube directly, with its own keys and a spending cap on every request.",
   "author": {
     "name": "Alexander Saeri"
   }

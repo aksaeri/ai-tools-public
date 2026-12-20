@@ -21,6 +21,9 @@ LinkedIn (find with Serper, read with TikHub; no people search exists)
   linkedin-company URL                                      industry, size, followers, about (US$0.008)
   If a LinkedIn read fails or is thin, open the URL in a browser instead
   (the skill page says which, under "When something fails").
+TikTok and Instagram (TikHub)
+  tiktok "QUERY" [-n 20] [--sort likes] [--within week|month|...] [--region AU]   videos (US$0.001 a page)
+  instagram "QUERY" [-n 24]                                 reels, flags paid partnerships (US$0.002 a page)
 Papers (OpenAlex, free)
   papers "QUERY" [-n 10] [--from-year 2018] [--keyword]     search by meaning, or exact words
   cites WORK_ID · refs WORK_ID                              what cites a work; what it cites
@@ -54,6 +57,7 @@ PAID = {
     "reddit": ("tikhub", ["reddit-search"]), "reddit-thread": ("tikhub", ["reddit-thread"]),
     "linkedin-profile": ("tikhub", ["li-profile"]), "linkedin-posts": ("tikhub", ["li-posts"]),
     "linkedin-comments": ("tikhub", ["li-comments"]), "linkedin-company": ("tikhub", ["li-company"]),
+    "tiktok": ("tikhub", ["tt-search"]), "instagram": ("tikhub", ["ig-search"]),
 }
 FREE = {
     "papers": ("openalex", ["search"]), "cites": ("openalex", ["cites"]), "refs": ("openalex", ["refs"]),
